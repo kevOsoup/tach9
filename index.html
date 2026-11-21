@@ -1154,6 +1154,153 @@ i.od-g{font-style:normal;width:30px;text-align:center;flex:none;font-size:20px;l
 <script>
 (()=>{
 'use strict';
+/* The Warden — procedural pixel sprite for Exodus Run / Starless.
+   No image files: drawn from code each frame on a 48x72 grid.
+   Usage:
+     const w = new WardenSprite({ seed: 7 });
+     // in your render loop (t = seconds):
+     w.draw(ctx, x, y, scale, t, { mode: 'idle' });   // modes: idle | erase | transmission
+   w.canvas holds the last 48x72 frame if you want to blit it yourself. */
+(function (root) {
+  const W = 48, H = 72;
+  // Palette: void body, nebula interior, starlight, the game's violet + cyan accents
+  const NEB = ['#05030c', '#0b0620', '#1c0f3e', '#2e1660', '#4a2a8f', '#1d6475'];
+  const RIM = '#c792ff', RIM2 = '#7ff3ff', STAR = '#e8f4ff', HAND = '#b3a6e0', EMBER = '#ffe2a8';
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const NEBc = NEB.map(rgb), RIMc = rgb(RIM), RIM2c = rgb(RIM2), STARc = rgb(STAR), HANDc = rgb(HAND), EMBERc = rgb(EMBER);
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+  function WardenSprite(opts) {
+    opts = opts || {};
+    this.seed = opts.seed || 7;
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = W; this.canvas.height = H;
+    this.cx = this.canvas.getContext('2d');
+    this.img = this.cx.createImageData(W, H);
+    const s = this.seed;
+    this.hash = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+    // Broken-constellation halo: stars on an arc above the head; some links get erased over time
+    this.halo = [];
+    for (let k = 0; k < 7; k++) {
+      const a = Math.PI * (1.1 + k * 0.1333);
+      this.halo.push([24 + Math.cos(a) * 16, 19 + Math.sin(a) * 14]);
+    }
+    // Drifting "forgotten" motes that peel off her edges and rise
+    this.motes = [];
+    for (let k = 0; k < 70; k++) this.motes.push({ x: 6 + this.hash(k, 1) * 36, y0: 30 + this.hash(k, 2) * 42, sp: 3 + this.hash(k, 3) * 6, ph: this.hash(k, 4) * 10, life: 12 + this.hash(k, 5) * 18 });
+  }
+
+  WardenSprite.W = W; WardenSprite.H = H;
+
+  WardenSprite.prototype.noise = function (x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), h = this.hash;
+    const a = h(xi, yi), b = h(xi + 1, yi), c = h(xi, yi + 1), d = h(xi + 1, yi + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  };
+  WardenSprite.prototype.fbm = function (x, y) { return this.noise(x, y) * .55 + this.noise(x * 2.1, y * 2.1) * .3 + this.noise(x * 4.3, y * 4.3) * .15; };
+
+  // Half-width of the silhouette at row y, and its swaying centre line
+  const OY = 4;   // body sits 4px down to leave room for the halo
+  function halfWidth(y, t) {
+    const yy = y - OY, breathe = Math.sin(yy * .5 + t * 2) * .6;
+    const hood = (yy > 6 && yy < 28) ? 9.5 * Math.sqrt(Math.max(0, 1 - ((yy - 17) / 10.5) ** 2)) : 0;
+    if (yy < 23) return hood;
+    if (yy < 32) return Math.max(hood, 6 + 9 * sstep(23, 32, yy));                 // shoulders
+    if (yy < 44) return 15 - 3.5 * sstep(32, 44, yy) + breathe * .4;                // tapering torso
+    return 11.5 + (yy - 44) * .55 + breathe;                                         // flaring robe
+  }
+  function centre(y, t) { return 24 + Math.sin(y * .11 - t * 1.1) * Math.max(0, y - 32) * .05; }
+
+  WardenSprite.prototype.render = function (t, mode) {
+    mode = mode || 'idle';
+    const erase = mode === 'erase', tx = mode === 'transmission';
+    const d = this.img.data; d.fill(0);
+    const put = (x, y, c, a) => {
+      x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= H) return;
+      const i = (y * W + x) * 4, al = a == null ? 1 : a;
+      d[i] = d[i] * (1 - al) + c[0] * al; d[i + 1] = d[i + 1] * (1 - al) + c[1] * al; d[i + 2] = d[i + 2] * (1 - al) + c[2] * al;
+      d[i + 3] = Math.max(d[i + 3], 255 * al);
+    };
+    const dissolveStart = erase ? 48 : 55;
+    for (let y = 0; y < H; y++) {
+      const hw = halfWidth(y, t), cxy = centre(y, t);
+      // transmission mode: horizontal glitch shear on a few rows
+      const shear = tx && this.hash(y, Math.floor(t * 8)) < .08 ? (this.hash(y, 9) < .5 ? -2 : 2) : 0;
+      for (let x = 0; x < W; x++) {
+        const dx = Math.abs(x + .5 - cxy - shear), edge = hw - dx;
+        if (edge <= 0) continue;
+        const n = this.noise(x * .45, y * .45 - t * .8);
+        if (edge < 2.4 && n > .35 + edge * .22) continue;                       // frayed edge
+        const dis = clamp((y - dissolveStart) / 20, 0, 1);
+        if (dis > 0 && this.noise(x * .6, y * .6 + t * 1.5) < dis * 1.05) continue;   // hem dissolves into nothing
+        // face: a void in the hood
+        const fx = (x + .5 - cxy) / 5, fy = (y - 22.5) / 6;
+        if (fx * fx + fy * fy < 1) { put(x, y, NEBc[0]); continue; }
+        // nebula interior, ordered-dithered to the palette
+        let v = this.fbm(x * .09 + t * .03, y * .07 - t * .05);
+        v = v * .9 + (1 - y / H) * .15;
+        let q = Math.floor(v * 5 + BAYER[(y & 3) * 4 + (x & 3)] / 16 - .3);
+        q = clamp(q, 1, 4);
+        { const vn = this.fbm(x * .05 + 3, y * .05 - t * .02); if (vn > .6 && q > 1 && (vn - .6) * 60 > BAYER[(y & 3) * 4 + (x & 3)]) q = 5; }     // teal veins of "the wild beyond"
+        put(x, y, NEBc[q]);
+        if (edge < 1.3) put(x, y, (x + y) & 1 ? RIMc : RIM2c, .55);           // rim light
+        // inner stars, some going dark (forgetting)
+        const h = this.hash(x, y + 100);
+        if (h < .04) {
+          let b = .55 + .45 * Math.sin(t * 2.6 + h * 400);
+          if (erase && this.hash(x, Math.floor(t * 3) + y) < .5) b *= .1;
+          put(x, y, STARc, clamp(b, 0, 1));
+        }
+      }
+    }
+    // eyes: two pale points of starlight
+    const blink = (t % 5.3) < .12 ? 0 : 1, glow = (.7 + .3 * Math.sin(t * 1.7)) * blink;
+    const ec = centre(22, t);
+    put(ec - 2.5, 22, RIM2c, glow); put(ec + 2.5, 22, RIM2c, glow);
+    // cupped hands holding a dying star
+    const hy = 44, hc = centre(hy, t);
+    [[-4, -2], [-4, -1], [-3, 0], [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1], [3, 0], [4, -1], [4, -2]].forEach(([x, y]) => put(hc + x, hy + y, HANDc, 1));
+    for (let x = -3; x <= 3; x++) put(hc + x, hy, NEBc[0], .9);
+    const sb = clamp((.85 + .15 * Math.sin(t * 1.3)) * (erase ? .5 : 1), 0, 1);
+    put(hc, hy - 1, EMBERc, sb); put(hc, hy - 2, EMBERc, sb); put(hc - 1, hy - 1, EMBERc, sb * .6); put(hc + 1, hy - 1, EMBERc, sb * .6); put(hc - 1, hy - 2, EMBERc, sb * .6); put(hc + 1, hy - 2, EMBERc, sb * .6); put(hc, hy - 3, EMBERc, sb * .5); put(hc, hy, EMBERc, sb * .5);
+    put(hc - 2, hy - 2, EMBERc, sb * .25); put(hc + 2, hy - 2, EMBERc, sb * .25); put(hc, hy - 4, EMBERc, sb * .25);
+    
+    // broken constellation halo
+    const hs = this.halo, links = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]];
+    links.forEach(([a, b], k) => {
+      const life = .5 + .5 * Math.sin(t * (erase ? 1.6 : .45) + k * 1.9);
+      if (life < .45) return;                                                   // link currently forgotten
+      const [x0, y0] = hs[a], [x1, y1] = hs[b], steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
+      for (let s = 1; s < steps; s++) put(x0 + (x1 - x0) * s / steps, y0 + (y1 - y0) * s / steps, RIMc, Math.min(.85, (life - .45) * 2));
+    });
+    hs.forEach(([x, y], k) => {
+      const b = .6 + .4 * Math.sin(t * 2 + k);
+      put(x, y, STARc, b); put(x - 1, y, RIM2c, b * .5); put(x + 1, y, RIM2c, b * .5); put(x, y - 1, RIM2c, b * .5); put(x, y + 1, RIM2c, b * .5);
+    });
+    // motes peeling away and rising
+    this.motes.forEach(m => {
+      const age = (t * m.sp * (erase ? 1.8 : 1) + m.ph * m.life) % m.life, y = m.y0 - age;
+      const x = m.x + Math.sin(age * .4 + m.ph) * 1.5, a = (1 - age / m.life) * .8;
+      if (y > 2) put(x, y, (m.ph * 10 | 0) % 3 ? RIMc : RIM2c, a);
+    });
+    if (tx) for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; d[i + 3] *= .72; }   // scanlines
+    this.cx.putImageData(this.img, 0, 0);
+    return this.canvas;
+  };
+
+  WardenSprite.prototype.draw = function (ctx, x, y, scale, t, o) {
+    this.render(t, o && o.mode);
+    const prev = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(this.canvas, x, y, W * scale, H * scale);
+    ctx.imageSmoothingEnabled = prev;
+  };
+
+  root.WardenSprite = WardenSprite;
+})(typeof window !== 'undefined' ? window : this);
+
 const $=s=>document.querySelector(s);
 const dpr=Math.min(2,window.devicePixelRatio||1);
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1859,7 +2006,7 @@ const ty0=t=>Math.min(3,Math.max(0,t));
 let SL=null;   // Starline drawing state (see STARLINE)
 let scene='splash', paused=false, CHOICE=null, SYS=SYSTEMS.asteroid, ST=stats();
 const G={};
-function resetGame(){if(SL){const r=SL.res;SL=null;r(0);}G.inStarline=false;G.exoPh=0;G.exoSaid=null;G.exoDeb=null;
+function resetGame(){G.tracing=false;G.trace=null;if(SL){const r=SL.res;SL=null;r(0);}G.inStarline=false;G.exoPh=0;G.exoSaid=null;G.exoDeb=null;
   ST=stats();
   const T=CHOICE?CHOICE.threat:0;
   Object.assign(G,{running:true,terra:false,survey:false,data:0,flare:null,T,time:0,dist:0,len:gateLen(T),prog:0,vel:1,fuel:ST.tank,hull:ST.hullMax,meters:[0,0,0,0],
@@ -2051,7 +2198,7 @@ function updateGame(dt){
   if(!G.ending){
     if(!G.milestones.half&&G.prog>=.5){G.milestones.half=true;showBanner(G.hold?'Gate 50%':'Halfway',G.hold?'THE GATE PUSHES BACK':'KEEP THE SHIP TOGETHER');sfx.milestone();}
     if(!G.milestones.sight&&G.prog>=.88){G.milestones.sight=true;showBanner('Gate in sight','HOLD ON');sfx.milestone();}
-    if(G.prog>=1&&RUNX&&RUNX.gate&&!TR&&!G.exoDone){G.exoDone=true;G.runTime=G.time;startCine('exodus',{c:'#5ef0d0'},4.8);CINE.next=()=>{G.ending='gate';G.endT=1;G.warpX=V.W+70;sfx.win();showBanner('Exodus','THROUGH THE GATE');};}
+    if(G.prog>=1&&RUNX&&RUNX.gate&&!TR&&!G.exoDone){G.exoDone=true;G.runTime=G.time;G.tracing=true;const cons=S.gal&&S.gal.cons;(cons?gateTrace(cons):Promise.resolve(null)).then(tr=>{G.tracing=false;G.trace=tr;if(tr&&cons)codexRecord(cons.name,tr.acc);startCine('exodus',{c:'#5ef0d0'},4.8);CINE.next=()=>{G.ending='gate';G.endT=1;G.warpX=V.W+70;sfx.win();showBanner('Exodus','THROUGH THE GATE');};});}
     else if(G.prog>=1&&!G.exoDone){G.runTime=G.time;G.ending='gate';G.endT=0;sfx.win();showBanner(G.survey?'Survey done':G.terra?'Terraformed':G.hold?'Gate open':'Jump gate',G.survey?'DATA SECURED':G.terra?'THE WORLD LIVES':G.hold?'ALL HANDS · SLIP THROUGH':'SYSTEM CLEARED');}
     if(G.prog<.92){G.spawnT-=dt*sm;if(G.spawnT<=0){spawnEvent();G.spawnT=interval();}}
   }
@@ -2508,6 +2655,62 @@ function drawStarline(){
     c.font=`700 ${Math.max(11,T*.22)}px Silkscreen, monospace`;c.textAlign='right';c.fillStyle='#e8f4ff';c.fillText(`${p.length}/${s.cap}`,B.w-8,24);
     c.textAlign='left';c.fillStyle='#7ff3ff';c.fillText(p.length?'STARLINE':'STARLINE · DRAW THROUGH THE STARS',8,24);}
   c.restore();}
+
+
+/* ================= GATE TRACE + CODEX (v159) =================
+   At the end of an Exodus Gate run the constellation appears and the player traces its lines,
+   star to star, while the Warden closes in. Lines remembered set the gate bonus and go into the Codex. */
+const attrOf=k=>(S&&S.attr&&S.attr[k])||0;
+const traceTime=()=>12+Math.min(5,.5*attrOf('lore'));
+function gateTrace(cons){
+  return new Promise(res=>{
+    const o=document.createElement('div');o.id='gateTrace';
+    o.style.cssText='position:fixed;inset:0;z-index:72;background:radial-gradient(ellipse at 50% 40%,#0c1630,#02030a 75%);touch-action:none;opacity:0;transition:opacity .4s';
+    const cv=document.createElement('canvas');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%';o.append(cv);document.body.append(o);
+    requestAnimationFrame(()=>o.style.opacity='1');
+    const ctx=cv.getContext('2d'),D=Math.min(2,window.devicePixelRatio||1);let W=0,H=0;
+    const size=()=>{W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;};size();
+    const N=cons.s.length,done=new Set(),ek=(a,b)=>a<b?a+'-'+b:b+'-'+a,edges=new Set(cons.e.map(([a,b])=>ek(a,b)));
+    const pos=i=>{const m=Math.min(W,H*.8),bx=(W-m*.86)/2,by=H*.22;return[bx+cons.s[i][1]*m*.86,by+cons.s[i][2]*Math.min(H*.5,m*.9)];};
+    const T0=traceTime(),warden=window.WardenSprite?new WardenSprite({seed:7}):null;
+    let t=0,cur=null,fx=0,fy=0,miss=0,flash=0,end=0,last=performance.now(),alive=true,pulses=[];
+    const hitStar=(x,y)=>{for(let i=0;i<N;i++){const[p,q]=pos(i);if(Math.hypot(p-x,q-y)<30)return i;}return null;};
+    const pt=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];};
+    o.addEventListener('pointerdown',e=>{if(end)return;const[x,y]=pt(e);fx=x;fy=y;const s=hitStar(x,y);if(s!=null){cur=s;tone(660,.06,'triangle',.04);}try{o.setPointerCapture(e.pointerId);}catch(_){}});
+    o.addEventListener('pointermove',e=>{if(end||cur==null)return;const[x,y]=pt(e);fx=x;fy=y;const s=hitStar(x,y);if(s==null||s===cur)return;
+      const k=ek(cur,s);
+      if(edges.has(k)&&!done.has(k)){done.add(k);pulses.push({a:cur,b:s,t:0});tone(520+done.size*60,.12,'triangle',.05);if(done.size===edges.size)finish();}
+      else if(!edges.has(k)){miss++;flash=.4;sfx.bad();}
+      cur=s;});
+    o.addEventListener('pointerup',()=>{cur=null;});
+    function finish(){if(end)return;end=performance.now();if(done.size===edges.size){sfx.special();}setTimeout(close,1900);}
+    function close(){alive=false;o.style.opacity='0';setTimeout(()=>o.remove(),400);res({hit:done.size,total:edges.size,miss,acc:done.size/edges.size});}
+    function draw(now){if(!alive)return;const dt=Math.min(.05,(now-last)/1000);last=now;if(!end){t+=dt;if(t>=T0)finish();}flash=Math.max(0,flash-dt);
+      ctx.setTransform(D,0,0,D,0,0);ctx.clearRect(0,0,W,H);
+      const u=Math.min(1,t/T0);
+      // the Warden drifts in from the left as time runs out
+      if(warden){const sc=Math.max(2,Math.round(Math.min(W,H)/150))*(1+u*.6),ww=48*sc,x=-ww*.55+u*W*.22,y=H*.58-72*sc*.5;ctx.globalAlpha=.35+.5*u;warden.draw(ctx,x,y,sc,now/1000,{mode:end?'idle':'erase'});ctx.globalAlpha=1;}
+      ctx.textAlign='center';ctx.fillStyle='#7ff3ff';ctx.font='700 13px Silkscreen, monospace';ctx.fillText('REMEMBER THE SKY',W/2,H*.08);
+      ctx.fillStyle='#e1e9f7';ctx.font='700 26px Oxanium, sans-serif';ctx.fillText(cons.name.toUpperCase(),W/2,H*.08+32);
+      ctx.font='400 13px Oxanium, sans-serif';ctx.fillStyle='#7f8fb2';ctx.fillText(end?(done.size===edges.size?'Every line remembered.':`${done.size} of ${edges.size} lines remembered.`):'Drag from star to star along its lines before she closes in.',W/2,H*.08+54);
+      // faint guide lines, bright remembered lines
+      cons.e.forEach(([a,b])=>{const[x1,y1]=pos(a),[x2,y2]=pos(b),k=ek(a,b),on=done.has(k);ctx.strokeStyle=on?'#7ff3ff':'rgba(199,146,255,.22)';ctx.lineWidth=on?3:1.5;ctx.setLineDash(on?[]:[4,6]);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();});
+      ctx.setLineDash([]);
+      pulses.forEach(p=>{p.t+=dt;const[x1,y1]=pos(p.a),[x2,y2]=pos(p.b),q=Math.min(1,p.t*3);ctx.strokeStyle=`rgba(255,255,255,${1-q})`;ctx.lineWidth=6*(1-q)+1;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();});
+      if(cur!=null&&!end){const[x,y]=pos(cur);ctx.strokeStyle='rgba(255,216,74,.7)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(fx,fy);ctx.stroke();}
+      for(let i=0;i<N;i++){const[x,y]=pos(i),lit=[...done].some(k=>k.split('-').includes(String(i))),r=lit?6:4+Math.sin(now/300+i)*1;
+        ctx.fillStyle=lit?'#e8f4ff':'#9fb0d8';ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+        if(lit||end){ctx.fillStyle=lit?'#c792ff':'#4b587a';ctx.font='400 11px Oxanium, sans-serif';ctx.fillText(cons.s[i][0],x,y-12);}}
+      if(flash){ctx.fillStyle=`rgba(255,77,94,${flash*.35})`;ctx.fillRect(0,0,W,H);}
+      if(!end){ctx.fillStyle='rgba(127,243,255,.8)';ctx.fillRect(W*.1,H*.93,W*.8*(1-u),4);}
+      requestAnimationFrame(draw);}
+    requestAnimationFrame(draw);
+  });}
+function codexRecord(name,acc){S.codex=S.codex||{};const c=S.codex[name]||{best:0,times:0};c.best=Math.max(c.best,acc);c.times++;S.codex[name]=c;}
+function codexHTML(){
+  const done=S.consDone||[];if(!done.length)return '<div class="hg-label">Codex</div><p class="hg-note">No constellations relearned yet. Reach an Exodus Gate and trace its lines to remember one.</p>';
+  return `<div class="hg-label">Codex · ${done.length} of ${MAIN_CONS} relearned${done.includes('Ophiuchus')?' + Ophiuchus':''} · Starline length ${starlineCap()}</div>`+
+    done.map(n=>{const C=CONSTELLATIONS.find(c=>c.name===n),x=(S.codex||{})[n];return `<div class="rec"><span>${n}<br><small style="color:var(--dim)">${C?C.s.map(a=>a[0]).join(' · '):''}</small></span><b>${x?Math.round(x.best*100)+'%':'—'}</b></div>`;}).join('');}
 
 async function flareBurn(){
   let n=0;
@@ -5648,6 +5851,7 @@ function renderHangar(){{const t=document.querySelector('.htab[data-t="ship"] sp
   $('#record').innerHTML=[['Systems cleared',cr.cleared],['Systems lost',cr.lost],['Best chain','×'+cr.bestChain],['Best rank',cr.bestRank||'—'],
     ['Credits earned',coin(cr.earned)],['Contacts handled',cr.contacts],['Attacks repelled',cr.repelled],['Perks fired',cr.perks]]
     .map(([k,v])=>`<div class="rec"><span>${k}</span><b>${v}</b></div>`).join('');
+  {let cx=$('#codexBox');if(!cx){cx=document.createElement('div');cx.id='codexBox';cx.className='record';cx.style.marginTop='14px';$('#record').after(cx);}cx.innerHTML=codexHTML();}
   // --- ship ---
   const up=$('#upgrades');up.innerHTML='';
   UP_KEYS.forEach((k,i)=>{
@@ -6640,7 +6844,8 @@ function buildDebrief(win,reason){
    if(win&&st&&st.lm==='ark'&&!st.lmDone){st.lmDone=true;const[took,away]=addPop(12);S.legend=legendOf()+10;d.extra.push(['Derelict Ark',`<em style="color:#38e09b">+${took} people · +10 ★</em>${away?` <small>${away} turned away</small>`:''}`]);}
    if(win&&!TR&&G.depth===2&&st&&!st.surv){st.surv=true;d.extra.push(['System charted',`<em style="color:#5ef0d0">${CHOICE.name} is surveyed for good</em>`]);}
    if(win&&st&&st.shard&&!st.shardClaimed){st.shardClaimed=true;qaMile('part1');d.extra.push(['Gate part recovered',`<em style="color:#5ef0d0">${shardsMine(S.gal)} / ${SHARD_NEED}</em>`]);}
-  if(win&&CHOICE.gate&&S.gal&&S.gal.cons&&!S.gal.gateWon){S.gal.gateWon=true;const T=S.gal.num,cr=60*T,lg=10*T;S.bucks+=cr;S.legend=legendOf()+lg;d.extra.push(['Exodus Gate reached',`<em style="color:#5ef0d0">+${cr} CR · +${lg} ★</em>`]);}
+  if(win&&CHOICE.gate&&S.gal&&S.gal.cons&&!S.gal.gateWon){S.gal.gateWon=true;const T=S.gal.num,cr=60*T,lg=10*T;S.bucks+=cr;S.legend=legendOf()+lg;d.extra.push(['Exodus Gate reached',`<em style="color:#5ef0d0">+${cr} CR · +${lg} ★</em>`]);
+    if(G.trace){const a=G.trace.acc,tc=Math.round(40*T*a),tl=Math.round(5*T*a)+(a>=1?5:0);S.bucks+=tc;S.legend=legendOf()+tl;d.extra.push([`Constellation traced · ${G.trace.hit}/${G.trace.total}`,`<em style="color:#7ff3ff">+${tc} CR · +${tl} ★</em>`]);}}
    d.legend=legendFor(d)+(win&&!TR&&G.depth===1&&!(CHOICE&&CHOICE.gate)?1+Math.floor(G.T/4):0);S.legend=legendOf()+d.legend;
    if(d.legend)d.extra.push(['Legend',`<em style="color:#ffd84a">+${d.legend} ★</em>`]);
 }
@@ -7158,7 +7363,7 @@ function frame(now){
     if(scene==='game'){
       if(!paused&&G.megaQ&&!B.busy&&!CINE&&G.running&&!G.ending)fireMega();
       if(!paused&&G.barrQ&&!B.busy&&!CINE&&G.running&&!G.ending)fireBarrage();
-      if(!paused){if(CINE)updateCine(dt);else if(G.countdown>0)updateCountdown(dt);else{if(SL)updateStarline(dt);else if(TR)updateTrain(dt);else updateGame(dt);updateBoard(dt);}}
+      if(!paused){if(CINE)updateCine(dt);else if(G.countdown>0)updateCountdown(dt);else if(G.tracing){}else{if(SL)updateStarline(dt);else if(TR)updateTrain(dt);else updateGame(dt);updateBoard(dt);}}
       drawViewport();applyBoardShake(dt);drawBoard();if(SL)drawStarline();updateUI();drawGauges(SP.t);
     }
     if(TR&&scene!=='game'){TR.t+=dt;trPoll();trPaintRings();}
