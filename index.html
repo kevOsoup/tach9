@@ -2198,7 +2198,7 @@ function updateGame(dt){
   if(!G.ending){
     if(!G.milestones.half&&G.prog>=.5){G.milestones.half=true;showBanner(G.hold?'Gate 50%':'Halfway',G.hold?'THE GATE PUSHES BACK':'KEEP THE SHIP TOGETHER');sfx.milestone();}
     if(!G.milestones.sight&&G.prog>=.88){G.milestones.sight=true;showBanner('Gate in sight','HOLD ON');sfx.milestone();}
-    if(G.prog>=1&&RUNX&&RUNX.gate&&!TR&&!G.exoDone){G.exoDone=true;G.runTime=G.time;G.tracing=true;const cons=S.gal&&S.gal.cons;(cons?gateTrace(cons):Promise.resolve(null)).then(tr=>{G.tracing=false;G.trace=tr;if(tr&&cons)codexRecord(cons.name,tr.acc);startCine('exodus',{c:'#5ef0d0'},4.8);CINE.next=()=>{G.ending='gate';G.endT=1;G.warpX=V.W+70;sfx.win();showBanner('Exodus','THROUGH THE GATE');};});}
+    if(G.prog>=1&&RUNX&&RUNX.gate&&!TR&&!G.exoDone){G.exoDone=true;G.runTime=G.time;G.tracing=true;const cons=S.gal&&S.gal.cons&&(CONSTELLATIONS[S.gal.ci]||CONSTELLATIONS.find(c=>c.name===S.gal.cons.name));(cons?gateTrace(cons):Promise.resolve(null)).then(tr=>{G.tracing=false;G.trace=tr;if(tr&&cons)codexRecord(cons.name,tr.acc);startCine('exodus',{c:'#5ef0d0'},4.8);CINE.next=()=>{G.ending='gate';G.endT=1;G.warpX=V.W+70;sfx.win();showBanner('Exodus','THROUGH THE GATE');};});}
     else if(G.prog>=1&&!G.exoDone){G.runTime=G.time;G.ending='gate';G.endT=0;sfx.win();showBanner(G.survey?'Survey done':G.terra?'Terraformed':G.hold?'Gate open':'Jump gate',G.survey?'DATA SECURED':G.terra?'THE WORLD LIVES':G.hold?'ALL HANDS · SLIP THROUGH':'SYSTEM CLEARED');}
     if(G.prog<.92){G.spawnT-=dt*sm;if(G.spawnT<=0){spawnEvent();G.spawnT=interval();}}
   }
@@ -2616,7 +2616,7 @@ function starlineInside(path){ // cells whose centres sit inside the closed poly
 function starline(chain){
   return new Promise(res=>{
     SL={t:0,path:[],cap:starlineCap(),loop:null,done:false,end:0,res,chain,down:false};drag=null;B.sel=null;
-        sfx.special();if(G.R)G.R.starlines=(G.R.starlines||0)+1;
+        sfx.special();if(G.R)G.R.starlines=(G.R.starlines||0)+1;setTimeout(()=>{if(SL)coach('starline');},400);
   });}
 function starlineAdd(cell){
   const s=SL;if(!s||s.done||!cell)return;const p=s.path,last=p[p.length-1];
@@ -2814,7 +2814,8 @@ async function playEncounter(beat){const g=S.gal;if(!g||!g.cons)return;g.seenEnc
 let STORY_BUSY=false;
 async function storyTick(){ // runs when the map opens: queued beats, then Legend milestones
   if(STORY_BUSY||TR||scene!=='map'||!S.gal||!S.gal.cons)return;STORY_BUSY=true;
-  try{const q=S.gal.encQ=S.gal.encQ||[];while(q.length&&scene==='map'){const b=q.shift();persist();await playEncounter(b);}
+  try{if(S.gal.pendingAnom&&!ANOM){openAnomaly();while(ANOM&&scene==='map')await sleep(300);}
+    const q=S.gal.encQ=S.gal.encQ||[];while(q.length&&scene==='map'){const b=q.shift();persist();await playEncounter(b);}
     S.attrPts=S.attrPts||0;const lg=legendOf();let ms=S.legendMs||0;while(ms<LEGEND_STEPS.length&&lg>=LEGEND_STEPS[ms]){ms++;S.attrPts++;}S.legendMs=ms;
     while(S.attrPts>0&&scene==='map'){const k=await pickAttr();if(!k)break;attrAdd(k);S.attrPts--;persist();}
   }finally{STORY_BUSY=false;persist();}}
@@ -3071,12 +3072,12 @@ let drag=null;
 function cellAt(e){const r=B.cv.getBoundingClientRect(),c=Math.floor((e.clientX-r.left)/B.tile),rw=Math.floor((e.clientY-r.top)/B.tile);return(c>=0&&c<COLS&&rw>=0&&rw<ROWS)?[rw,c]:null;}
 const canAct=()=>!B.busy&&G.running&&!G.ending&&!paused&&!(G.countdown>0)&&!CINE;
 B.cv.addEventListener('pointerdown',e=>{
-  if(SL&&!SL.done){SL.down=true;starlineAdd(cellAt(e));try{B.cv.setPointerCapture(e.pointerId);}catch(_){}return;}
+  if(SL&&!SL.done){if(paused)return;SL.down=true;starlineAdd(cellAt(e));try{B.cv.setPointerCapture(e.pointerId);}catch(_){}return;}
   const cell=cellAt(e);if(!cell||!canAct())return;
   if(G.drone&&!G.drone.fly&&cell[0]===G.drone.r&&cell[1]===G.drone.c){if(payload()==='seeker'){deployDrone();return;}B.droneDrag=true;B.droneAim=droneAim(null);B.sel=null;try{B.cv.setPointerCapture(e.pointerId);}catch(_){}return;}
   drag={start:cell,hover:null};try{B.cv.setPointerCapture(e.pointerId);}catch(_){}
 });
-B.cv.addEventListener('pointermove',e=>{if(SL&&!SL.done){if(SL.down)starlineAdd(cellAt(e));return;}if(B.droneDrag){B.droneAim=droneAim(cellAt(e));return;}if(!drag)return;const cell=cellAt(e);drag.hover=sameLane(drag.start,cell)?cell:null;});
+B.cv.addEventListener('pointermove',e=>{if(SL&&!SL.done){if(SL.down&&!paused)starlineAdd(cellAt(e));return;}if(B.droneDrag){B.droneAim=droneAim(cellAt(e));return;}if(!drag)return;const cell=cellAt(e);drag.hover=sameLane(drag.start,cell)?cell:null;});
 B.cv.addEventListener('pointerup',e=>{
   if(SL&&!SL.done){SL.down=false;if(SL.path.length>=2)starlineFinish();return;}
   if(B.droneDrag){B.droneDrag=false;if(canAct())releaseDrone(cellAt(e));else B.droneAim=null;return;}
@@ -3713,7 +3714,7 @@ const cmdText=()=>(S.cmd&&S.cmd.trim())||'Engage!';
 // each kind of marker gets its own shape; the diamond belongs to gate parts alone
 const LM_GLYPH={yard:'gear',ark:'pod',hub:'swap',relay:'mast'};
 const SIG_GLYPH={sos:'personPlus',cache:'box',storm:'bolt',derelict:'wreck',vein:'hex'};
-const ANOM_GLYPH={archive:'box',probe:'waves',seedvault:'pod',hulk:'wreck',signal:'waves',cache:'box',beacon:'tower',cryo:'pod',rift:'spiral',trader:'swap',ghost:'ships'};
+const ANOM_GLYPH={convoy:'swap',auction:'box',mercs:'ships',warwreck:'wreck',fossil:'waves',aurora:'spiral',bloom:'pod',quake:'wreck',archive:'box',probe:'waves',seedvault:'pod',hulk:'wreck',signal:'waves',cache:'box',beacon:'tower',cryo:'pod',rift:'spiral',trader:'swap',ghost:'ships'};
 const GT_CACHE={};
 function glyphTag(k,col){const key=k+col;if(!GT_CACHE[key]){const cv=document.createElement('canvas');cv.width=cv.height=28;glyph(cv.getContext('2d'),k,14,14,22,col);GT_CACHE[key]=cv.toDataURL();}return`<img class="gtag" src="${GT_CACHE[key]}" alt="">`;}
 function glyph(c,k,x,y,s,col){
@@ -4235,9 +4236,34 @@ const ANOMALIES={
   ghost:{name:'Ghost fleet',col:'#a6b6d0',txt:'Silent hulls in perfect formation, crews long gone. Their weapons still track you.',
     opts:[{l:'Board the flagship',h:'+2 Alloy, or a hull scare (60/40)',run:()=>roll(.6)?`You strip its armour plating. ${gainAl(2)}.`:`Its point defence wakes up. ${gainCR(-25)} in damage.`},
           {l:'Salute and pass',h:'+4 ★',run:()=>`Your crew stands at attention as you pass. ${gainLeg(4)}.`}]},
+  /* v159: run-type anomalies, offered after a cleared run of that type (rt) */
+  convoy:{rt:'trade',name:'Merchant convoy',col:'#e6b86a',txt:'A slow convoy asks for an escort to the next market.',
+    opts:[{l:'Escort them',h:'+1–3 trade goods',run:()=>`${gainGoods(1+Math.floor(Math.random()*3))}.`},
+          {l:'Sell them fuel',h:'+45 CR',run:()=>`${gainCR(45)}.`}]},
+  auction:{rt:'trade',name:'Salvage auction',col:'#ffd84a',txt:'A drifting auction house sells ship parts from the last age.',
+    opts:[{l:'Bid on a capacitor',h:'−50 CR · next run starts with +3 charge on every system',ok:()=>S.bucks>=50,run:()=>{S.nextMod=S.nextMod||{};S.nextMod.charge=(S.nextMod.charge||0)+3;return`${gainCR(-50)}. The capacitor is wired in for your next launch.`;}},
+          {l:'Sell your scrap',h:'+1 Alloy → +35 CR',ok:()=>ensureStation().alloy>=1,run:()=>`${gainAl(-1)}, ${gainCR(35)}.`}]},
+  mercs:{rt:'attack',name:'Out-of-work gunners',col:'#ff8a95',txt:'A crew of gunners lost their ship in the last fight. They want a new one.',
+    opts:[{l:'Hire them',h:'−40 CR · +3 people',ok:()=>S.bucks>=40,run:()=>`${gainCR(-40)}, ${gainPpl(3)}.`},
+          {l:'Buy their targeting data',h:'+6 ★ · next run the pursuer starts +10 back',run:()=>{S.nextMod=S.nextMod||{};S.nextMod.gap=(S.nextMod.gap||0)+10;return`${gainLeg(6)}. Their data plots a cleaner escape.`;}}]},
+  warwreck:{rt:'attack',name:'Fresh wreckage',col:'#ff9640',txt:'The wreck of the ship that chased you is still glowing.',
+    opts:[{l:'Strip the armour',h:'+2 Alloy · 30% it detonates',run:()=>roll(.3)?`The reactor goes. ${gainCR(-25)} in repairs.`:`${gainAl(2)}.`},
+          {l:'Broadcast the kill',h:'+8 ★',run:()=>`Word travels fast. ${gainLeg(8)}.`}]},
+  fossil:{rt:'survey',name:'Fossil signal',col:'#a6ef5a',txt:'Your scans found the outline of something that lived here once.',
+    opts:[{l:'Excavate',h:'+18 Data · 25% collapse',run:()=>roll(.25)?`The site collapses. ${gainData(5)}.`:`A whole skeleton, mapped. ${gainData(18)}.`},
+          {l:'Leave it undisturbed',h:'+5 ★ · +6 Data',run:()=>`${gainLeg(5)}, ${gainData(6)}.`}]},
+  aurora:{rt:'survey',name:'Living aurora',col:'#7ff3ff',txt:'The planet\u2019s magnetic field paints the sky in slow, deliberate patterns.',
+    opts:[{l:'Record the pattern',h:'+12 Data',run:()=>`${gainData(12)}.`},
+          {l:'Tune the sensors to it',h:'Next run starts with +2 charge on every system',run:()=>{S.nextMod=S.nextMod||{};S.nextMod.charge=(S.nextMod.charge||0)+2;return'The sensors hum with it. Your next launch starts charged.';}}]},
+  bloom:{rt:'terra',name:'First bloom',col:'#bdf7dc',txt:'Something green has broken through the new soil, faster than any model predicted.',
+    opts:[{l:'Settle a family here',h:'+2 people · +4 ★',run:()=>`${gainPpl(2)}, ${gainLeg(4)}.`},
+          {l:'Take cuttings',h:'+15 Data',run:()=>`${gainData(15)}.`}]},
+  quake:{rt:'terra',name:'Settling quake',col:'#ad967a',txt:'The new crust is settling. A fault line has opened a seam of metal.',
+    opts:[{l:'Mine the seam',h:'+2 Alloy · 30% a settlement is hit',run:()=>roll(.3)?`The quake spreads. ${gainPpl(-1)}.`:`${gainAl(2)}.`},
+          {l:'Reinforce the settlements',h:'−30 CR · +6 ★',ok:()=>S.bucks>=30,run:()=>`${gainCR(-30)}, ${gainLeg(6)}.`}]},
 };
 let ANOM=null;
-function rollAnomaly(g,st){if(TR)return;if(st.id===g.gate||st.anomDone)return;if(Math.random()<.4){const ks=Object.keys(ANOMALIES);g.pendingAnom={k:ks[Math.floor(Math.random()*ks.length)],star:st.id};st.anomDone=true;}}
+function rollAnomaly(g,st){if(TR)return;if(st.id===g.gate||st.anomDone)return;if(Math.random()<.4){const ks=Object.keys(ANOMALIES).filter(k=>!ANOMALIES[k].rt);g.pendingAnom={k:ks[Math.floor(Math.random()*ks.length)],star:st.id};st.anomDone=true;}}
 function openAnomaly(){
   const g=S.gal,p=g&&g.pendingAnom;if(!p)return;g.pendingAnom=null;persist();const A=ANOMALIES[p.k],st=g.stars[p.star];ANOM={k:p.k,key:st.key,t:0,title:`ANOMALY · ${A.name.toUpperCase()}`,typed:-1};
   $('#anTitle').textContent='';
@@ -5236,6 +5262,8 @@ function closeResearch(){const id=RES&&RES.id;RES=null;show('#resv',false);if(sc
 /* ================= CAPTAIN'S TIPS: your captain briefs the crew the first time each thing happens ================= */
 // el: what to ring on screen; run tips only fire on the guided first run
 const COACH_TIPS={
+  starline:{el:'#board',run:true,t:()=>'A ×6 chain! That is a Starline. Drag one unbroken line through the stars to destroy every tile it touches. No doubling back over a tile, no crossing your own line. Close it back on the first star and everything inside the loop goes too.'},
+  codex:{el:'#codexBox',t:()=>'Every constellation we finish goes in the Codex, with the lines you traced at its gate. Each one we relearn lets your Starline run two stars longer.'},
   map:{el:'#jumpBtn',t:h=>`Bridge, listen up. That ring on the chart is us, parked at ${h}. Every star our scanners can reach is out there. We start small: launch on this system.`},
   brief:{el:'#brGo',t:()=>'Briefing first, always. Threat, distance to the jump gate, the payout, and the contacts we should expect. Give the order when you are ready.'},
   run_start:{el:'#board',run:true,t:()=>'Engineering, this board is our power. Swap two tiles to line up three or more. Each colour charges one system: Weapons, Shields, Sensors and Engines.'},
@@ -6787,7 +6815,7 @@ function startRun(){
   const TP=TERRA_PENDING;TERRA_PENDING=false;TERRA_STATS=!!TP;if(!TP&&document.body.classList.contains('terra')){G.terra=false;G.survey=false;skinTerra(false);}
   CINE=null;RUNX=TR?null:{depth:depthNow(),load:loadFor(depthNow()),forced:FORCED[depthNow()]};const gx=!TR&&CHOICE&&CHOICE.gate&&S.gal&&S.gal.cons;if(gx){RUNX.depth=0;RUNX.f=[];RUNX.gate=true;RUNX.stage=0;RUNX.forced='loot';RUNX.load=loadFor(0);}
   if(TP)RUNX={depth:1,load:TP==='survey'?['line','nova','loot']:['line','nova'],forced:null,f:[],terra:true};
-  SYS=sysView(CHOICE.key);resetGame();{const nm=S.nextMod;if(nm&&!TR){if(nm.gap&&!TP){G.gap+=nm.gap;nm.gap=0;}if(nm.trace&&gx){G.traceBonus=nm.trace;nm.trace=0;}}}G.boost=(TR||TP)?0:Math.min(boostStock(),S.boostUse||0);if(G.boost&&!TR&&!TP){S.boosts=boostStock()-G.boost;S.boostUse=0;persist();setTimeout(()=>{if(G.running)vpPop('TILE BOOST ×'+G.boost,'#ffd84a');},1200);}{const e=$('#tileCtr b');if(e)e.textContent='0';}G.hold=false;G.depth=gx?1:(RUNX?RUNX.depth:1);G.aegis=0;if(TP)terraInit(TP);if(gx){G.sayT=3;setTimeout(()=>{if(scene==='game'&&G.running)pilotSay('Steady!');},1400);}G.od=0;IL=null;setTimeout(odSync,60);if(peak('shipyard'))for(let m=0;m<4;m++)G.meters[m]=Math.min(ST.cap[m],G.meters[m]+2);sizeViewport();sizeBoard();G.shipY=V.H/2;makeTraces();
+  SYS=sysView(CHOICE.key);resetGame();{const nm=S.nextMod;if(nm&&!TR){if(nm.gap&&!TP){G.gap+=nm.gap;nm.gap=0;}if(nm.trace&&gx){G.traceBonus=nm.trace;nm.trace=0;}if(nm.charge){for(let m=0;m<4;m++)G.meters[m]=Math.min(ST.cap[m]-1,nm.charge);nm.charge=0;}}}G.boost=(TR||TP)?0:Math.min(boostStock(),S.boostUse||0);if(G.boost&&!TR&&!TP){S.boosts=boostStock()-G.boost;S.boostUse=0;persist();setTimeout(()=>{if(G.running)vpPop('TILE BOOST ×'+G.boost,'#ffd84a');},1200);}{const e=$('#tileCtr b');if(e)e.textContent='0';}G.hold=false;G.depth=gx?1:(RUNX?RUNX.depth:1);G.aegis=0;if(TP)terraInit(TP);if(gx){G.sayT=3;setTimeout(()=>{if(scene==='game'&&G.running)pilotSay('Steady!');},1400);}G.od=0;IL=null;setTimeout(odSync,60);if(peak('shipyard'))for(let m=0;m<4;m++)G.meters[m]=Math.min(ST.cap[m],G.meters[m]+2);sizeViewport();sizeBoard();G.shipY=V.H/2;makeTraces();
   for(let m=0;m<4;m++)gEls[m].bar.style.setProperty('--n',ST.cap[m]);
   B.waiters.length=0;B.dying=[];B.beams=[];B.bomb=null;B.barr=null;B.pops=[];B.hazards=[];B.sel=null;B.hint=null;B.idle=0;B.glow=null;
   fillBoard();B.busy=true;settle().then(()=>{B.busy=false;});
@@ -6958,6 +6986,7 @@ function buildDebrief(win,reason){
    if(win&&st&&st.lm==='ark'&&!st.lmDone){st.lmDone=true;const[took,away]=addPop(12);S.legend=legendOf()+10;d.extra.push(['Derelict Ark',`<em style="color:#38e09b">+${took} people · +10 ★</em>${away?` <small>${away} turned away</small>`:''}`]);}
    if(win&&!TR&&G.depth===2&&st&&!st.surv){st.surv=true;d.extra.push(['System charted',`<em style="color:#5ef0d0">${CHOICE.name} is surveyed for good</em>`]);}
    if(win&&st&&st.shard&&!st.shardClaimed){st.shardClaimed=true;qaMile('part1');d.extra.push(['Gate part recovered',`<em style="color:#5ef0d0">${shardsMine(S.gal)} / ${SHARD_NEED}</em>`]);}
+  if(win&&!TR&&CHOICE&&!CHOICE.gate&&S.gal&&!S.gal.pendingAnom&&Math.random()<.3){const rt=G.terra?(G.survey?'survey':'terra'):(G.depth===1?'attack':'trade'),ks=Object.keys(ANOMALIES).filter(k=>ANOMALIES[k].rt===rt);if(ks.length)S.gal.pendingAnom={k:ks[Math.floor(Math.random()*ks.length)],star:S.gal.at};}
   if(win&&CHOICE.gate&&S.gal&&S.gal.cons&&!S.gal.gateWon){S.gal.gateWon=true;const T=S.gal.num,cr=60*T,lg=10*T;S.bucks+=cr;S.legend=legendOf()+lg;d.extra.push(['Exodus Gate reached',`<em style="color:#5ef0d0">+${cr} CR · +${lg} ★</em>`]);
     if(G.trace){const a=G.trace.acc,tc=Math.round(40*T*a),tl=Math.round(5*T*a)+(a>=1?5:0);S.bucks+=tc;S.legend=legendOf()+tl;d.extra.push([`Constellation traced · ${G.trace.hit}/${G.trace.total}`,`<em style="color:#7ff3ff">+${tc} CR · +${tl} ★</em>`]);}}
    d.legend=legendFor(d)+(win&&!TR&&G.depth===1&&!(CHOICE&&CHOICE.gate)?1+Math.floor(G.T/4):0);S.legend=legendOf()+d.legend;
