@@ -1516,7 +1516,15 @@ const STAR_NAMES=['Kessler','Vey','Orun','Talis','Myrr','Castor','Ilos','Durn','
 /* upgrades */
 let TERRA_STATS=false;   // true while a planet run's stats are being built/used
 const UP_KEYS=['wpn','shd','sns','eng','fuel'];
-const UP_COST=[40,90,150,240],UP_MAX=4;
+const UP_COST=[40,90,150,240],UP_MAX=4;   // legacy table, kept for old saves' reference only
+/* v159 economy: one rule for every perpetual upgrade. Fixed power per level, cost x1.35 per level,
+   and costs rise 10% per constellation (income rises with threat). No hard caps. */
+const consNum=()=>((typeof S!=='undefined'&&S&&S.gal&&S.gal.num)||1);
+const consMul=()=>1+.10*Math.max(0,consNum()-1);
+const upCost=L=>Math.round(120*Math.pow(1.35,L)*consMul());
+const puCost=L=>Math.round((L<4?[12,28,48,75][L]:75*Math.pow(1.35,L-3))*consMul());
+/* threat: +2 per constellation through the ninth, then +1 so the endless sky stays playable */
+const thrBase=num=>num<=9?(num-1)*2:16+(num-9);
 const HAB_CAP=[0,20,40,70,110],PATCH=[0,0,15,30],DRONE_T=[0,20,15,12],DRONE_AREA=['','1 tile','a plus','a 3×3 area'];
 const rl=k=>(S.station&&S.station.rooms[k])||0;
 
@@ -1567,7 +1575,7 @@ function persist(){if(TR)return;hasSave=true;try{localStorage.setItem(SAVE_KEY,J
 SHIP=makeShip(S.paint,S.up);
 function stats(){const s=stats0();if(TERRA_STATS){if(prHas('bulwark'))s.hullMax+=20;if(prHas('aerators'))s.tank+=20;if(prHas('buffer'))s.cap=s.cap.map(c=>c+2);if(prHas('scrubbers'))s.drainMul=Math.max(.5,s.drainMul*.85);return s;}if(relicHas('plating'))s.hullMax+=15;if(relicHas('tanks'))s.tank+=20;if(relicHas('caps'))s.cap=s.cap.map(c=>c+2);return s;}
 function stats0(){const pu=S.pup||{},u=TERRA_STATS?{wpn:pu.rad|0,shd:pu.pres|0,sns:pu.h2o|0,eng:pu.temp|0,fuel:pu.oxy|0}:S.up,lv=l=>Math.min(l,4),ex=l=>Math.max(0,l-4);return{
-  cap:[u.wpn,u.shd,u.sns,u.eng].map(l=>Math.round((10+2*lv(l))*(1+.06*ex(l)))),
+  cap:[u.wpn,u.shd,u.sns,u.eng].map(l=>10+2*lv(l)+ex(l)),
   eff:[u.wpn,u.shd,u.sns,u.eng].map(l=>(l>=2?1:0)+(l>=4?1:0)),
   pointDef:u.wpn>=3,hullMax:Math.round((100+(u.shd>=3?25:0))*(1+.06*u.shd)),
   sensor:Math.max(.08,.35-.04*(lv(u.sns)+(u.sns>=4?1:0))-.01*ex(u.sns)),
@@ -2989,7 +2997,7 @@ function genGalaxyLegacy(seed,num=1){
     let nm;do nm=`${rp(STAR_NAMES)}-${2+Math.floor(R()*8)}`;while(names.has(nm));names.add(nm);
     const bias=REGION_BIAS[r],keys=Object.keys(bias),tot=keys.reduce((a,k)=>a+bias[k],0);let q=R()*tot,key=keys[0];
     for(const k of keys){q-=bias[k];if(q<=0){key=k;break;}}
-    stars.push({id:stars.length,name:nm,x,y,r,key,threat:r*2+(R()<.5?1:0)+(num-1)*2,links:[],clears:0,seen:false});
+    stars.push({id:stars.length,name:nm,x,y,r,key,threat:r*2+(R()<.5?1:0)+thrBase(num),links:[],clears:0,seen:false});
   }
   const link=(a,b)=>{if(a===b||a.links.includes(b.id))return;a.links.push(b.id);b.links.push(a.id);};
   for(const s of stars){const near=stars.filter(o=>o!==s).sort((a,b)=>starDist(s,a)-starDist(s,b)).slice(0,2+(R()<.35?1:0));near.forEach(o=>{if(starDist(s,o)<.5)link(s,o);});}
@@ -3003,7 +3011,7 @@ function genGalaxyLegacy(seed,num=1){
     link(best.a,best.b);
   }
   const start=stars.reduce((a,b)=>b.x<a.x?b:a),gate=stars.reduce((a,b)=>b.x>a.x?b:a);
-  start.key='asteroid';start.threat=(num-1)*2;
+  start.key='asteroid';start.threat=thrBase(num);
   const g={seed,num,stars,regions,at:start.id,gate:gate.id,turn:0,visited:[start.id]};
   revealAround(g);return g;
 }
@@ -3018,22 +3026,27 @@ const CONSTELLATIONS=[
  {name:'Leo',s:[['Regulus',.07,.78],['Algenubi',.19,.60],['Algieba',.30,.42],['Adhafera',.33,.20],['Rasalas',.18,.10],['Zosma',.58,.54],['Chertan',.62,.28],['Denebola',.93,.52]],e:[[0,1],[1,2],[2,3],[3,4],[2,5],[5,6],[6,7],[5,7]]},
  {name:'Gemini',s:[['Tejat',.07,.88],['Propus',.12,.62],['Mebsuta',.34,.40],['Castor',.45,.14],['Pollux',.64,.12],['Wasat',.62,.50],['Mekbuda',.78,.78],['Alhena',.93,.88]],e:[[0,1],[1,2],[2,3],[2,5],[3,4],[4,5],[5,6],[6,7]]},
  {name:'Scorpius',s:[['Lesath',.07,.90],['Shaula',.10,.72],['Sargas',.22,.58],['Girtab',.34,.68],['Wei',.38,.48],['Antares',.55,.40],['Alniyat',.62,.58],['Dschubba',.78,.24],['Graffias',.93,.40]],e:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[5,7],[7,8],[6,8]]},
- {name:'Orion',s:[['Betelgeuse',.08,.20],['Meissa',.36,.08],['Bellatrix',.70,.14],['Alnitak',.28,.52],['Alnilam',.50,.50],['Mintaka',.70,.48],['Saiph',.22,.90],['Hatysa',.50,.72],['Rigel',.93,.86]],e:[[0,1],[1,2],[0,3],[2,5],[3,4],[4,5],[3,6],[4,7],[5,8]]}];
+ {name:'Orion',s:[['Betelgeuse',.08,.20],['Meissa',.36,.08],['Bellatrix',.70,.14],['Alnitak',.28,.52],['Alnilam',.50,.50],['Mintaka',.70,.48],['Saiph',.22,.90],['Hatysa',.50,.72],['Rigel',.93,.86]],e:[[0,1],[1,2],[0,3],[2,5],[3,4],[4,5],[3,6],[4,7],[5,8]]},
+ /* hidden finale: the thirteenth sign, the one the Warden could not erase. Offered only after the other nine. */
+ {name:'Ophiuchus',hidden:true,s:[['Yed Prior',.07,.56],['Kappa',.28,.26],['Rasalhague',.50,.08],['Cebalrai',.70,.26],['Sabik',.93,.62],['Han',.52,.88]],e:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]]}];
+const MAIN_CONS=CONSTELLATIONS.filter(c=>!c.hidden).length,FINALE_CI=CONSTELLATIONS.findIndex(c=>c.name==='Ophiuchus');
 function genGalaxy(seed,num=1,ci){
-  const C=CONSTELLATIONS[ci!=null?ci:(num-1)%CONSTELLATIONS.length],R=seededRng(seed),stars=[];
+  const C=CONSTELLATIONS[ci!=null?ci:(num-1)%MAIN_CONS],R=seededRng(seed),stars=[];
   const xs=C.s.map(a=>a[1]),mn=Math.min(...xs),mx=Math.max(...xs);
   const regions=[0,1,2].map(i=>({name:`${C.name} · ${['Approach','Core','Reach'][i]}`,col:REGION_COLS[i]}));
   C.s.forEach(([name,x,y],i)=>{const r=Math.min(2,Math.floor(3*(x-mn)/(mx-mn+1e-6))),bias=REGION_BIAS[r],keys=Object.keys(bias),tot=keys.reduce((a,k)=>a+bias[k],0);let q=R()*tot,key=keys[0];
     for(const k of keys){q-=bias[k];if(q<=0){key=k;break;}}
-    stars.push({id:i,name,x,y,r,key,threat:r*2+(R()<.5?1:0)+(num-1)*2,links:[],clears:0,seen:false});});
+    stars.push({id:i,name,x,y,r,key,threat:r*2+(R()<.5?1:0)+thrBase(num),links:[],clears:0,seen:false});});
   for(const[a,b]of C.e){stars[a].links.push(b);stars[b].links.push(a);}
   const start=stars.reduce((a,b)=>b.x<a.x?b:a),gate=stars.reduce((a,b)=>b.x>a.x?b:a);
-  start.key='asteroid';start.threat=(num-1)*2;gate.key='imperial';
+  start.key='asteroid';start.threat=thrBase(num);gate.key='imperial';
   stars.forEach(st=>st.seen=true);   // a constellation is a known shape: the whole chart is visible from the start
   const g={seed,num,stars,regions,at:start.id,gate:gate.id,turn:0,visited:[start.id],cons:{name:C.name},ci:CONSTELLATIONS.indexOf(C)};
   revealAround(g);return g;
 }
-function consOptions(){const done=new Set([...(S.consDone||[]),S.gal&&S.gal.cons?S.gal.cons.name:'']);let pool=CONSTELLATIONS.map((c,i)=>i).filter(i=>!done.has(CONSTELLATIONS[i].name));if(pool.length<1)pool=CONSTELLATIONS.map((c,i)=>i).filter(i=>CONSTELLATIONS[i].name!==(S.gal.cons&&S.gal.cons.name));
+function consOptions(){const done=new Set([...(S.consDone||[]),S.gal&&S.gal.cons?S.gal.cons.name:'']),main=CONSTELLATIONS.map((c,i)=>i).filter(i=>!CONSTELLATIONS[i].hidden);let pool=main.filter(i=>!done.has(CONSTELLATIONS[i].name));
+  if(pool.length<1&&!done.has('Ophiuchus'))return [FINALE_CI];   // all nine relearned: only the finale remains
+  if(pool.length<1)pool=main.filter(i=>CONSTELLATIONS[i].name!==(S.gal.cons&&S.gal.cons.name));
   for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}return pool.slice(0,3);}
 function consPick(opts){return new Promise(res=>{const o=document.createElement('div');o.id='consPick';o.style.cssText='position:fixed;inset:0;z-index:70;background:radial-gradient(ellipse at 50% 30%,#10203a,#02040c 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;opacity:0;transition:opacity .35s;overflow:auto';
   o.innerHTML='<div style="font-family:var(--f-display);letter-spacing:.2em;font-size:11px;color:#5ef0d0">THROUGH THE EXODUS GATE</div><div style="font-family:var(--f-display);font-size:20px;color:#e1e9f7;text-align:center">Choose your next constellation</div>';
@@ -5283,11 +5296,11 @@ function renderComms(){
    ${pend?`<button class="btn" id="puOffer" type="button" style="margin-bottom:8px">Choose a subsystem (${pend} offered)</button>`:''}
    ${own.length?`<div class="rl-list">${own.map(id=>{const r=relicOf(id);return`<div class="rl-row" style="--rc:${r.c}"><i>${r.g}</i><div><b>${r.name}</b><span>${r.d}</span></div></div>`;}).join('')}</div>`:'<p class="hg-note">None yet. Winning a Survey or Terraform Run, or the right anomaly, offers a choice of subsystems for planet runs.</p>'}`;
   const list=$('#puList');
-  PU_KEYS.forEach((k,i)=>{const lvl=puLvl(k),sk=TERRA_SKIN[i],max=lvl>=PU_MAX,gate=!max&&lvl>=cap,cost=PU_COST[lvl]||0;
+  PU_KEYS.forEach((k,i)=>{const lvl=puLvl(k),sk=TERRA_SKIN[i],max=false,gate=lvl<4&&lvl>=cap,cost=puCost(lvl);
     const row=document.createElement('div');row.className='up';row.style.setProperty('--c',sk.color);
     row.append(smallCanvas(TERRA_ICONS[i]));
-    row.insertAdjacentHTML('beforeend',`<div class="up-name" style="color:${sk.color}">${sk.name.toUpperCase()}<span class="pips">${[0,1,2,3].map(j=>`<i class="${j<lvl?'on':''}"></i>`).join('')}</span></div>
-      <div class="up-next">${max?'Fully tuned. '+PU_TEXT[k][3]:gate?`Needs Sensors level ${lvl+1}. Next: ${PU_TEXT[k][lvl]}`:'Next: '+PU_TEXT[k][lvl]}</div>`);
+    row.insertAdjacentHTML('beforeend',`<div class="up-name" style="color:${sk.color}">${sk.name.toUpperCase()}<span class="pips">${[0,1,2,3].map(j=>`<i class="${j<lvl?'on':''}"></i>`).join('')}${lvl>4?`<b class="ovc">+${lvl-4}</b>`:''}</span></div>
+      <div class="up-next">${gate?`Needs Sensors level ${lvl+1}. Next: ${PU_TEXT[k][lvl]}`:'Next: '+(lvl<4?PU_TEXT[k][lvl]:(k==='oxy'?'Overclock: +15 Oxygen tank, every level. No limit.':'Overclock: +1 capacity every level. No limit.'))}</div>`);
     const btn=document.createElement('button');btn.className='up-buy';btn.innerHTML=max?'MAX':gate?`SENSORS L${lvl+1}`:dataTag(cost,have>=cost);btn.disabled=max||gate||have<cost;
     btn.onclick=()=>{if(max||gate||(S.data||0)<cost)return;S.data-=cost;S.pup=S.pup||{};S.pup[k]=lvl+1;H.flash=1;persist();sfx.buy();renderHangar();};
     row.append(btn);list.append(row);});
@@ -5570,7 +5583,7 @@ function renderHangar(){{const t=document.querySelector('.htab[data-t="ship"] sp
   // --- ship ---
   const up=$('#upgrades');up.innerHTML='';
   UP_KEYS.forEach((k,i)=>{
-    const lvl=S.up[k],ty=TYPES[i],max=false,cost=lvl<4?Math.round(UP_COST[lvl]):Math.round(UP_COST[3]*Math.pow(1.32,lvl-3)),yard=lvl<4&&lvl>=rle('shipyard'),ocTxt=k==='fuel'?'Overclock: +15 fuel tank, every level':k==='shd'?'Overclock: about +1 capacity and +6% max hull every level.':'Overclock: about +1 capacity every level, and it keeps growing.';
+    const lvl=S.up[k],ty=TYPES[i],max=false,cost=upCost(lvl),yard=lvl<4&&lvl>=rle('shipyard'),ocTxt=k==='fuel'?'Overclock: +15 fuel tank, every level':k==='shd'?'Overclock: +1 capacity and +6% max hull, every level. No limit.':'Overclock: +1 capacity every level. No limit.';
     const row=document.createElement('div');row.className='up';row.style.setProperty('--c',ty.color);
     row.append(iconCanvas(i));
     row.insertAdjacentHTML('beforeend',`<div class="up-name" style="color:${ty.color}">${ty.name.toUpperCase()}<span class="pips">${[0,1,2,3].map(j=>`<i class="${j<lvl?'on':''}"></i>`).join('')}${lvl>4?`<b class="ovc">+${lvl-4}</b>`:''}</span></div>
@@ -6141,7 +6154,7 @@ function fixSlots(){if(!S.slots)S.slots=DEFAULT_SLOTS.slice();const s4=S.slots[3
   const seen=new Set();S.slots=S.slots.map(k=>{if(!seen.has(k)){seen.add(k);return k;}const alt=['surge','burn','repair','control','decoy','lock','mega','barrage','echo'].find(x=>!seen.has(x)&&(PERKS.find(p=>p.k===x).cost===0||S.perks[x]));seen.add(alt);return alt;});
   {const pk=PERKS.find(p=>p.k===s4);S.slots.push(pk&&!S.slots.includes(s4)&&(pk.cost===0||S.perks[s4])?s4:'');}}
 const CHAIN_X=(()=>{const c=document.createElement('canvas');c.width=c.height=16;const x=c.getContext('2d');x.strokeStyle='#7a5a00';x.lineWidth=5;x.lineCap='square';x.beginPath();x.moveTo(3,3);x.lineTo(13,13);x.moveTo(13,3);x.lineTo(3,13);x.stroke();x.strokeStyle='#ffd84a';x.lineWidth=3;x.beginPath();x.moveTo(3,3);x.lineTo(13,13);x.moveTo(13,3);x.lineTo(3,13);x.stroke();return c;})();
-const chainLv=()=>(S&&S.chainLv)||0,chainCost=()=>Math.round(120*Math.pow(1.35,chainLv()));
+const chainLv=()=>(S&&S.chainLv)||0,chainCost=()=>Math.round(120*Math.pow(1.35,chainLv())*consMul());
 function chainScale(p,x=1){const m=(['burn','surge','repair','decoy'].includes(p.k)?(1+.1*chainLv())*(1+.07*Math.max(0,((G&&G.T)||1)-1)+.1*Math.max(0,((S.gal&&S.gal.num)||1)-1)):1)*x;if(m===1)return p;const sc=a=>a?a.map(x=>x%1?Math.round(x*m*10)/10:Math.round(x*m)):a;return Object.assign({},p,{v:sc(p.v),g:sc(p.g),f:sc(p.f)});}
 function maybeOfferPerk(chain){
   if(chain<3||G.ending||!G.running||G.perkCD>0||CINE||!feat('perks'))return;
@@ -6247,7 +6260,7 @@ function drawDangerHUD(c,CW,CH,t){
 }
 
 /* ================= FLIGHT REPORT (dev) ================= */
-const BUILD='v158-terra';
+const BUILD='v159-starless';
 // brand: every visible name comes from GAME_NAME (title tags in the head are the only other copy)
 document.title=GAME_NAME;document.querySelectorAll('[data-gn]').forEach(e=>e.textContent=GAME_NAME);{const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=GAME_NAME;}
 function newReport(){return{spawn:{asteroid:0,enemy:0,planet:0,well:0,gunship:0,attack:0,pod:0},
