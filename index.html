@@ -2589,18 +2589,20 @@ async function cascade(pivots){
     await clearCells(set,chain,makes,wild);if(B.chainBonus){chain+=B.chainBonus;B.chainBonus=0;chainShow(chain);pilotCatch(chain);}await collapse();pivots=[];
   }
   B.chainBonus=0;G.bestChain=Math.max(G.bestChain,chain);
-  if(chain>=6&&!TR&&!SL&&!G.inStarline&&G.running&&!G.ending){G.inStarline=true;try{const n=await starline(chain);if(n&&findRuns().length)await cascade([]);}finally{G.inStarline=false;}}
+  if(chain>=7&&!TR&&!SL&&!G.inStarline&&G.running&&!G.ending){G.inStarline=true;try{const n=await starline(chain);if(n&&findRuns().length)await cascade([]);}finally{G.inStarline=false;}}
   if(chain>=3){G.R.chains3++;maybeOfferPerk(chain);}
 }
 
 /* ================= STARLINE (v159) =================
-   Top chain reward (x6+). The run freezes, the board becomes a night sky and the player draws one
+   Top chain reward (x7+; x6 stays the player's slot-4 perk). The run freezes, the board becomes a night sky and the player draws one
    unbroken line through neighbouring tiles. No revisiting a tile and no crossing your own line.
    Every tile on the line is destroyed and charges its gauge; close the line back on its first star
    and everything inside the loop goes too. Length cap grows with the Codex (constellations relearned). */
 const codexN=()=>(S&&S.consDone||[]).length;
-const starlineCap=()=>6+2*codexN();
-const STARLINE_T=6;
+/* base 16 stars: a closed 5×5 ring clears ~25 tiles, on par with the best ×6 slot perk
+   (Strafing run 15 ×1.5 ≈ 23 tiles). +2 per Codex entry from there. */
+const starlineCap=()=>16+2*codexN();
+let STARLINE_T=7.5;
 function starlineCrosses(p,a,b){ // diagonal step a->b crossing an existing diagonal segment?
   const dr=b[0]-a[0],dc=b[1]-a[1];if(!dr||!dc)return false;
   const u=[a[0],b[1]],v=[b[0],a[1]];
@@ -2615,7 +2617,7 @@ function starlineInside(path){ // cells whose centres sit inside the closed poly
   return out;}
 function starline(chain){
   return new Promise(res=>{
-    SL={t:0,path:[],cap:starlineCap(),loop:null,done:false,end:0,res,chain,down:false};drag=null;B.sel=null;
+    STARLINE_T=6+.1*starlineCap();SL={t:0,path:[],cap:starlineCap(),loop:null,done:false,end:0,res,chain,down:false};drag=null;B.sel=null;
         sfx.special();if(G.R)G.R.starlines=(G.R.starlines||0)+1;setTimeout(()=>{if(SL)coach('starline');},400);
   });}
 function starlineAdd(cell){
@@ -5262,7 +5264,7 @@ function closeResearch(){const id=RES&&RES.id;RES=null;show('#resv',false);if(sc
 /* ================= CAPTAIN'S TIPS: your captain briefs the crew the first time each thing happens ================= */
 // el: what to ring on screen; run tips only fire on the guided first run
 const COACH_TIPS={
-  starline:{el:'#board',run:true,t:()=>'A ×6 chain! That is a Starline. Drag one unbroken line through the stars to destroy every tile it touches. No doubling back over a tile, no crossing your own line. Close it back on the first star and everything inside the loop goes too.'},
+  starline:{el:'#board',run:true,t:()=>'A ×7 chain! That is a Starline. Drag one unbroken line through the stars to destroy every tile it touches. No doubling back over a tile, no crossing your own line. Close it back on the first star and everything inside the loop goes too.'},
   codex:{el:'#codexBox',t:()=>'Every constellation we finish goes in the Codex, with the lines you traced at its gate. Each one we relearn lets your Starline run two stars longer.'},
   map:{el:'#jumpBtn',t:h=>`Bridge, listen up. That ring on the chart is us, parked at ${h}. Every star our scanners can reach is out there. We start small: launch on this system.`},
   brief:{el:'#brGo',t:()=>'Briefing first, always. Threat, distance to the jump gate, the payout, and the contacts we should expect. Give the order when you are ready.'},
@@ -6674,7 +6676,7 @@ function drawDangerHUD(c,CW,CH,t){
 }
 
 /* ================= FLIGHT REPORT (dev) ================= */
-const BUILD='v159-starless';
+const BUILD='v159.1-starless';
 // brand: every visible name comes from GAME_NAME (title tags in the head are the only other copy)
 document.title=GAME_NAME;document.querySelectorAll('[data-gn]').forEach(e=>e.textContent=GAME_NAME);{const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=GAME_NAME;}
 function newReport(){return{spawn:{asteroid:0,enemy:0,planet:0,well:0,gunship:0,attack:0,pod:0},
