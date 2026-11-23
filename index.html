@@ -1046,6 +1046,7 @@ i.od-g{font-style:normal;width:30px;text-align:center;flex:none;font-size:20px;l
       <div class="srow dbg"><span>Test Overdrive</span><div class="seg" id="dbgOd"><button type="button" data-m="counter">Counter</button><button type="button" data-m="pipe">Fuel</button><button type="button" data-m="repair">Repair</button><button type="button" data-m="storm">Slots</button><button type="button" data-m="burn">Burn</button><button type="button" data-m="rail">Rail</button></div></div>
       <div class="srow dbg"><span>Terraform Run (prototype)</span><div class="seg" id="dbgTRun"><button type="button" data-t="1">Easy</button><button type="button" data-t="3">Mid</button><button type="button" data-t="6">Hard</button></div></div>
       <div class="srow dbg"><span>Test Terraform</span><div class="seg" id="dbgTf"><button type="button" data-t="0">Easy</button><button type="button" data-t="9">Mid</button><button type="button" data-t="16">Hard</button></div></div>
+      <div class="srow dbg"><span>Story tests</span><div class="seg"><button type="button" id="dbgStory">Open</button></div></div>
       <button class="btn ghost" id="optTips">Replay Pilot Tips</button>
       <button class="btn ghost" id="optQA">Tester report</button>
       <button class="btn ghost" id="optReport">Campaign report</button>
@@ -1441,8 +1442,8 @@ function terraEnd(win,reason){if(!G.running)return;G.running=false;G.cineS=null;
   else{
     if(st){if(win&&S.gal&&S.gal.cons&&!S.gal.midDone){S.gal.midDone=true;(S.gal.encQ=S.gal.encQ||[]).push('mid');}if(win){const pl=tfPlan(st),cr=Math.round((40+25*pl.th+G.cleared*3)*pl.mul*.75),al=Math.floor(G.cleared/6),ppl=Math.max(1,terraPop(st)-(prHas('kit')?1:0));settlers=ppl;S.bucks+=cr;if(S.station){S.station.alloy+=al;S.station.pop=Math.max(1,S.station.pop-ppl);crewSync();}st.terra=true;S.tfU=true;g.terra=terraDone(g)+1;
         ex.push(['Terraform bounty',`<em style="color:#ffd84a">+${cr} CR</em>`]);if(al)ex.push(['Alloy recovered',alloyTag('+'+al)]);ex.push(['Settlers landed',`<em style="color:#38e09b">${ppl}</em>`]);
-        ex.push(['Worlds terraformed',`<em style="color:#5ef0d0">${terraDone(g)} / ${terraNeed(g)}</em>`]);}
-      else{st.terraLost=true;ex.push(['World lost',`<em style="color:#ff8a95">${nm} is left to die</em>`]);}
+        ex.push(['Worlds terraformed',`<em style="color:#5ef0d0">${terraDone(g)} / ${terraNeed(g)}</em>`]);S.seeded=(S.seeded||0)+1;ex.push(['Ship log',`<em style="color:#bdf7dc;font-style:italic">${pickLine(EXIT_WIN,nm)}</em>`]);}
+      else{st.terraLost=true;S.lost=(S.lost||0)+1;ex.push(['World lost',`<em style="color:#ff8a95">${nm} is left to die</em>`]);ex.push(['Ship log',`<em style="color:#c9b2b8;font-style:italic">${pickLine(EXIT_LOSE,nm)}</em>`]);}
       if(win){const rr=rollRelics(2,'p');S.pendPRel=rr.map(x=>x.id);}persist();}
     sub=win?'The world lives':`${reason==='abandon'?'The crew abandoned it, and the world is left to die.':reason==='hull'?'Gravity failed: the world tore itself apart.':'Oxygen failed: the air ran out.'}`;}
   const hp=clamp(G.hull/ST.hullMax,0,1);
@@ -2724,7 +2725,7 @@ function codexHTML(){
 const ATTRS={nerve:{n:'Nerve',c:'#ff9e9e',d:'Holding your course under fire'},rapport:{n:'Rapport',c:'#ffb547',d:'Reading people and striking deals'},lore:{n:'Lore',c:'#7ff3ff',d:'Knowing the old sky'}};
 const ATTR_MAX=10;
 const LEGEND_STEPS=[20,60,120,200,300,420,560,720,900,1100];
-function attrAdd(k,n=1){S.attr=S.attr||{nerve:0,rapport:0,lore:0};S.attr[k]=Math.min(ATTR_MAX,(S.attr[k]||0)+n);}
+function attrAdd(k,n=1){if(typeof STORY_SANDBOX!=='undefined'&&STORY_SANDBOX)return;S.attr=S.attr||{nerve:0,rapport:0,lore:0};S.attr[k]=Math.min(ATTR_MAX,(S.attr[k]||0)+n);}
 const storyMul=()=>1+.25*Math.max(0,consNum()-1);
 const WARDEN_OPEN=["Once, your kind named every light in this sky.","I gave them back their silence.","Now you want to remember. To plant your noisy life on quiet worlds.","Go, then, Explorer. I will be right behind you."];
 const WARDEN_GATE={
@@ -2766,16 +2767,84 @@ const ENCOUNTERS=[
    ch:[{a:'rapport',n:3,t:'Give them a place on the new world',win:{crew:2,legend:6},lose:{crew:1}},{a:'nerve',n:2,t:'Recruit them for the crossing',win:{crew:3},lose:{crew:1,bucks:-20}}]},
   {id:'cartographer',when:'mid',who:'A cartographer\'s ghost',lines:['An old map-drone wakes in orbit and asks what you have found.'],
    ch:[{a:'lore',n:2,t:'Share your charts',win:{data:20,legend:4},lose:{data:8}},{a:'rapport',n:3,t:'Ask it to work for you',win:{bucks:80},lose:{bucks:30}}]}];
+/* ---- v160: more encounters (Rapport-weighted) and callbacks to earlier choices ---- */
+ENCOUNTERS.push(
+  {id:'smugglers',when:'arrival',who:'Smugglers',lines:['A smuggler crew offers you a cut to look the other way.'],
+   ch:[{a:'rapport',n:3,t:'Negotiate a bigger cut',win:{bucks:90},lose:{bucks:35}},{a:'nerve',n:3,t:'Seize their cargo',win:{alloy:3},lose:{bucks:20,crew:-1}}]},
+  {id:'envoy',when:'arrival',who:'Station envoy',lines:['An envoy from a station that survived the erasing wants an ally.','"We kept a few names. Not enough."'],
+   ch:[{a:'rapport',n:4,t:'Sign a pact',win:{crew:2,bucks:40},lose:{bucks:20}},{a:'lore',n:2,t:'Ask which names they kept',win:{data:22},lose:{data:8}}]},
+  {id:'stranded',when:'arrival',who:'Stranded miner',lines:['A miner\'s rig is dead in the water. They plead for a tow.'],
+   ch:[{a:'rapport',n:2,t:'Tow them to safety',win:{legend:8,crew:1},lose:{legend:4}},{a:'nerve',n:3,t:'Take the debris shortcut',win:{bucks:50,legend:4},lose:{bucks:-20}}]},
+  {id:'choir',when:'arrival',who:'Old relay',lines:['A relay plays a choir singing star names, over and over.','Some of the names are ones you have never heard.'],
+   ch:[{a:'lore',n:3,t:'Transcribe the names',win:{data:30,trace:2},lose:{data:10}},{a:'rapport',n:2,t:'Broadcast it to everyone nearby',win:{legend:10},lose:{legend:4}}]},
+  {id:'hunter',when:'arrival',who:'Bounty hunter',lines:['A bounty hunter has mistaken you for someone else. Her guns are already warm.'],
+   ch:[{a:'nerve',n:3,t:'Stand your ground',win:{legend:10},lose:{bucks:-30}},{a:'rapport',n:3,t:'Talk her down',win:{bucks:40},lose:{bucks:-15}}],
+   ws:'She apologises, and pays for the trouble.'},
+  {id:'bazaar',when:'arrival',who:'Floating bazaar',lines:['A bazaar of lashed-together hulls, lanterns strung between them.'],
+   ch:[{a:'rapport',n:3,t:'Haggle for parts',win:{alloy:3},lose:{alloy:1,bucks:-20}},{a:'lore',n:2,t:'Trade your old charts',win:{bucks:60,data:5},lose:{bucks:25}}]},
+  {id:'feud',when:'mid',who:'Settler feud',lines:['Two settler groups are arguing over who gets the river.'],
+   ch:[{a:'rapport',n:4,t:'Broker a split',win:{legend:12,crew:1},lose:{legend:4}},{a:'nerve',n:2,t:'Pick a side and end it',win:{crew:2},lose:{crew:-1,legend:3}}]},
+  {id:'harvest',when:'mid',who:'First harvest',lines:['The settlers hold a first-harvest festival and invite the crew.'],
+   ch:[{a:'rapport',n:2,t:'Go, and bring gifts',win:{crew:1,legend:6,bucks:-20},lose:{legend:3,bucks:-20}},{a:'nerve',n:2,t:'Stay on watch. She is close.',win:{gap:12},lose:{gap:6}}]},
+  {id:'unforecast',when:'mid',who:'Unforecast storm',lines:['A storm the models missed is rolling across the new world.'],
+   ch:[{a:'nerve',n:3,t:'Fly the settlers out',win:{crew:2,legend:6},lose:{crew:1}},{a:'lore',n:3,t:'Seed the clouds to break it',win:{data:25,legend:4},lose:{data:8}}]},
+  {id:'firstname',when:'mid',who:'The settlers\' question',lines:['The settlers ask what this world was called, before.'],
+   ch:[{a:'lore',n:4,t:'Tell them its first name',win:{legend:10,data:15},lose:{data:8}},{a:'rapport',n:2,t:'Let them choose a new one',win:{legend:6,crew:1},lose:{legend:3}}]},
+  // callbacks: only offered once the earlier choice set their flag
+  {id:'pilgrims2',when:'arrival',need:'pilgrims',who:'The pilgrims, again',lines:['The pilgrims you carried hail you from a new world.','They named a crater after your ship.'],
+   ch:[{a:'rapport',n:1,t:'Visit them',win:{crew:2,legend:8},lose:{crew:1,legend:4}},{a:'lore',n:2,t:'Ask what they saw on the way',win:{data:20},lose:{data:8}}]},
+  {id:'hermit2',when:'mid',need:'hermit',who:'The hermit',lines:['The hermit you took aboard stands at the viewport.','"I remember this sky now. Thank you."'],
+   ch:[{a:'lore',n:1,t:'Let them name a star',win:{legend:10,data:10},lose:{legend:5}},{a:'rapport',n:1,t:'Offer them a home here',win:{legend:12,crew:-1},lose:{legend:6,crew:-1}}]},
+  {id:'refugees2',when:'arrival',need:'refugees',who:'Old friends',lines:['The refugees you settled send a ship of their own.','They want to fly with you.'],
+   ch:[{a:'rapport',n:2,t:'Welcome them aboard',win:{crew:3},lose:{crew:2}},{a:'nerve',n:2,t:'Send them ahead as scouts',win:{gap:15,data:10},lose:{gap:8}}]},
+  {id:'mapdrone2',when:'arrival',need:'mapdrone',who:'Your map-drone',lines:['The map-drone you hired returns with a chart the Warden missed.'],
+   ch:[{a:'lore',n:2,t:'Study it carefully',win:{data:30,trace:3},lose:{data:15,trace:1}},{a:'rapport',n:2,t:'Sell copies along the route',win:{bucks:100},lose:{bucks:40}}]});
+(()=>{const set=(id,i,f)=>{const e=ENCOUNTERS.find(x=>x.id===id);if(e){e.ch[i].win.flag=f;if(e.ch[i].lose)e.ch[i].lose.flag=f;}};
+  set('pilgrims',0,'pilgrims');set('hermit',1,'hermit');set('refugees',0,'refugees');set('cartographer',1,'mapdrone');})();
+
+/* ---- v160: ship log lines on arrival and when a world is finished ---- */
+const ARRIVE_LOG={
+  asteroid:['Old mining claims, all abandoned mid-shift.','Rocks tumbling in the dark. Somebody\'s salvage beacon still blinks.','A field of stone, and pirates who think it belongs to them.'],
+  imperial:['Empire patrol lanes. Every buoy still broadcasts her orders.','Wreckage in neat rows. The corridor was guarded once.','Nothing here was left to chance. Nothing here was left a name.'],
+  horizon:['The black hole bends the starlight into a ring.','Time runs thick here. The crew talk more quietly.','Even light leaves this place slowly.'],
+  nebula:['Gas the colour of old bruises. Sensors go soft at the edges.','Something large moves inside the cloud.','A nursery of stars, too young to have names.'],
+  flare:['The star is restless. Every instrument is shaking.','Solar wind against the hull, like rain.','A temper of a star. It has burned two worlds already.']};
+const EXIT_WIN=['{w} breathes. The first rain falls on fields no one has named yet.','The settlers wave from {w} as we lift off. Some of them are crying.','{w} is green at the edges now. Someone down there will remember us.','Life on {w}. Noise in the silence. Good.'];
+const EXIT_LOSE=['{w} is dust. We will remember what it almost was.','Nothing grows on {w}. The Warden will be pleased.','{w}: a quiet rock, and a ship drifting away from it.','We failed {w}. The chart keeps its name, if nothing else.'];
+const pickLine=(a,w)=>a[Math.floor(Math.random()*a.length)].replace(/\{w\}/g,w||'the world');
+function logArrive(st){const L=ARRIVE_LOG[st&&st.key];if(!L||TR)return;setTimeout(()=>toast(`<b>SHIP LOG · ${st.name}</b><br>${pickLine(L)}`,'#7ff3ff'),900);}
+
+/* ---- v160: the Warden reacts to your record ---- */
+const WARDEN_LORE=["Before the silence, your kind burned a hundred worlds to make one garden.","I was a gardener once. I watched what you call life eat everything it touched.","Erasing the names was the only mercy left to me. You are undoing my mercy."];
+function wardenReact(g){const lost=(g.stars||[]).filter(s=>s.terraLost).map(s=>s.name);
+  if(lost.length)return `You left ${lost[0]} as dust. I am grateful.`;
+  const tier=Math.min(WARDEN_LORE.length,Math.floor(attrOf('lore')/3)),seen=S.wardenLore||0;
+  if(tier>seen){S.wardenLore=seen+1;return WARDEN_LORE[seen];}
+  const lg=legendOf();if(lg>=200&&Math.random()<.6)return lg>=500?'Whole fleets sing about you now. I hear every verse.':'They tell stories of you now. Stories are only names that refuse to die.';
+  return null;}
+
+/* ---- v160: the ending, after Ophiuchus ---- */
+async function playEnding(sandbox){
+  const seeded=S.seeded||0,lost=S.lost||0;
+  await talkScene({warden:true,mode:'idle',who:'THE WARDEN',sandbox,lines:["So. The thirteenth remembers its name.",
+    lost?`You seeded ${seeded} worlds. ${lost} became dust. I counted every one.`:`You seeded ${seeded} worlds and lost none. I did not think it possible.`,
+    "The sky is loud again. I will not stop you. I will only listen."]});
+  await talkScene({who:'SHIP LOG · EPILOGUE',sandbox,lines:[`Constellations relearned: ${(S.consDone||[]).length}. Worlds seeded: ${seeded}. Worlds lost: ${lost}.`,
+    `Legend: ${legendOf()}. Somewhere, someone is telling it wrong already.`,"The charts go on past the edge. The endless sky begins."]});
+  if(!sandbox){S.endingSeen=true;persist();}}
+
 function effText(e){const m=storyMul(),f=(v)=>Math.round(v*m),p=[];
   if(e.bucks)p.push(`${e.bucks>0?'+':''}${f(e.bucks)} CR`);if(e.data)p.push(`+${f(e.data)} Data`);if(e.crew)p.push(`${e.crew>0?'+':''}${e.crew} crew`);
   if(e.alloy)p.push(`+${e.alloy} Alloy`);if(e.legend)p.push(`+${f(e.legend)} ★`);if(e.gap)p.push(`pursuer +${e.gap} behind`);if(e.trace)p.push(`trace +${e.trace}s`);return p.join(' · ');}
-function effApply(e){const m=storyMul(),f=v=>Math.round(v*m);
+let STORY_SANDBOX=false;   // debug scenes: show everything, change nothing
+function effApply(e){if(STORY_SANDBOX)return;if(e.flag){S.flags=S.flags||{};S.flags[e.flag]=true;}const m=storyMul(),f=v=>Math.round(v*m);
   if(e.bucks)S.bucks=Math.max(0,(S.bucks||0)+f(e.bucks));if(e.data)S.data=(S.data||0)+f(e.data);if(e.legend)S.legend=legendOf()+f(e.legend);
   if(S.station){if(e.crew)S.station.pop=Math.max(1,(S.station.pop||1)+e.crew);if(e.alloy)S.station.alloy=(S.station.alloy||0)+e.alloy;}
   if(e.gap||e.trace){S.nextMod=S.nextMod||{};if(e.gap)S.nextMod.gap=(S.nextMod.gap||0)+e.gap;if(e.trace)S.nextMod.trace=(S.nextMod.trace||0)+e.trace;}}
 /* one overlay for every story beat. Tap to advance, Skip always available. Resolves with the choice index, or -1. */
 function talkScene(o){
-  return new Promise(res=>{
+  const prevSB=STORY_SANDBOX;if(o.sandbox)STORY_SANDBOX=true;
+  return new Promise(res0=>{const res=v=>{STORY_SANDBOX=prevSB;res0(v);};
     const el=document.createElement('div');el.id='talk';
     el.style.cssText='position:fixed;inset:0;z-index:74;background:radial-gradient(ellipse at 50% 35%,#0d1730,#02030a 75%);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:16px 16px max(18px,env(safe-area-inset-bottom));opacity:0;transition:opacity .35s;touch-action:manipulation';
     const cv=document.createElement('canvas');cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';el.append(cv);
@@ -2797,8 +2866,8 @@ function talkScene(o){
       chEl.innerHTML='';o.choices.forEach((c,i)=>{const A=ATTRS[c.a],have=attrOf(c.a),ok=have>=c.n,b=document.createElement('button');b.className='btn ghost';
         b.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;padding:10px 12px;font-size:15px;font-family:Oxanium,sans-serif;text-transform:none;letter-spacing:0;font-weight:600';
         b.innerHTML=`<span>${c.t}</span><span style="font-family:Silkscreen,monospace;font-size:11px;padding:3px 6px;border-radius:3px;border:1px solid ${A.c};color:${A.c};white-space:nowrap">${A.n.toUpperCase()} ${have}/${c.n}${ok?' ✓':''}</span>`;
-        b.onclick=()=>{if(chosen)return;chosen=true;sfx.tick();const e=ok?c.win:c.lose;effApply(e);attrAdd(c.a);persist();
-          resEl.innerHTML=`${ok?(c.ws||'It goes your way.'):(c.ls||'Not quite. Something, at least.')}<br><span style="color:var(--dim)">${effText(e)} · ${A.n} +1</span>`;
+        b.onclick=()=>{if(chosen)return;chosen=true;sfx.tick();const e=ok?c.win:c.lose;effApply(e);attrAdd(c.a);if(!STORY_SANDBOX)persist();
+          resEl.innerHTML=`${o.sandbox?'<b style="color:#ffb547">TEST · nothing saved</b><br>':''}${ok?(c.ws||o.ws||'It goes your way.'):(c.ls||'Not quite. Something, at least.')}<br><span style="color:var(--dim)">${effText(e)} · ${A.n} +1</span>`;
           chEl.querySelectorAll('button').forEach(x=>x.disabled=true);setTimeout(()=>end(i),1700);};chEl.append(b);});}
     function next(){if(chosen)return;if(ci<(lines[li]||'').length){ci=1e3;return;}if(li<lines.length-1){li++;ci=0;sfx.tick();return;}showChoices();}
     el.addEventListener('click',e=>{if(e.target.closest('button'))return;next();});
@@ -2806,13 +2875,17 @@ function talkScene(o){
     function end(i){alive=false;el.style.opacity='0';setTimeout(()=>el.remove(),350);res(i);}
   });}
 const wardenOpening=()=>talkScene({warden:true,erase:true,mode:'erase',who:'THE WARDEN',lines:WARDEN_OPEN});
-async function wardenGate(){const g=S.gal;if(!g||!g.cons||g.wardenMet)return;g.wardenMet=true;persist();
-  const lines=WARDEN_GATE[g.cons.name]||WARDEN_GATE_DEFAULT,k=(CONSTELLATIONS.findIndex(c=>c.name===g.cons.name)+g.num)%3,ch=[GATE_CH[k],GATE_CH[(k+1)%3]];
-  await talkScene({warden:true,who:'THE WARDEN · BEFORE THE GATE',lines,choices:ch});}
+function wardenGateScene(name,num,react,sandbox){const lines=(WARDEN_GATE[name]||WARDEN_GATE_DEFAULT).slice();if(react)lines.splice(1,0,react);
+  const k=(CONSTELLATIONS.findIndex(c=>c.name===name)+num)%3;return talkScene({warden:true,who:'THE WARDEN · BEFORE THE GATE',lines,choices:[GATE_CH[k],GATE_CH[(k+1)%3]],sandbox});}
+async function wardenGate(){const g=S.gal;if(!g||!g.cons||g.wardenMet)return;g.wardenMet=true;const react=wardenReact(g);persist();
+  await wardenGateScene(g.cons.name,g.num,react);}
 async function playEncounter(beat){const g=S.gal;if(!g||!g.cons)return;g.seenEnc=g.seenEnc||[];S.encSeen=S.encSeen||[];
-  let pool=ENCOUNTERS.filter(e=>e.when===beat&&!S.encSeen.includes(e.id));if(!pool.length){S.encSeen=S.encSeen.filter(id=>!ENCOUNTERS.some(e=>e.id===id&&e.when===beat));pool=ENCOUNTERS.filter(e=>e.when===beat);}
+  const fl=S.flags||{},ok=e=>!e.need||fl[e.need];
+  const cbs=ENCOUNTERS.filter(e=>e.when===beat&&e.need&&ok(e)&&!S.encSeen.includes(e.id));
+  if(cbs.length&&Math.random()<.6){const e=cbs[Math.floor(Math.random()*cbs.length)];S.encSeen.push(e.id);persist();await talkScene({who:e.who.toUpperCase(),lines:e.lines,choices:e.ch,ws:e.ws});return;}
+  let pool=ENCOUNTERS.filter(e=>e.when===beat&&!e.need&&!S.encSeen.includes(e.id));if(!pool.length){S.encSeen=S.encSeen.filter(id=>!ENCOUNTERS.some(e=>e.id===id&&e.when===beat&&!e.need));pool=ENCOUNTERS.filter(e=>e.when===beat&&!e.need);}
   const e=pool[Math.floor(Math.random()*pool.length)];S.encSeen.push(e.id);persist();
-  await talkScene({who:e.who.toUpperCase(),lines:e.lines,choices:e.ch});}
+  await talkScene({who:e.who.toUpperCase(),lines:e.lines,choices:e.ch,ws:e.ws});}
 let STORY_BUSY=false;
 async function storyTick(){ // runs when the map opens: queued beats, then Legend milestones
   if(STORY_BUSY||TR||scene!=='map'||!S.gal||!S.gal.cons)return;STORY_BUSY=true;
@@ -2828,6 +2901,47 @@ function pickAttr(){return new Promise(res=>{const el=document.createElement('di
     b.innerHTML=`<span><b style="color:${A.c}">${A.n}</b><br><small style="color:var(--dim)">${A.d}</small></span><b>${attrOf(k)} → ${Math.min(ATTR_MAX,attrOf(k)+1)}</b>`;
     b.disabled=attrOf(k)>=ATTR_MAX;b.onclick=()=>{sfx.buy();el.remove();res(k);};L.append(b);});});}
 function attrHTML(){return `<div class="hg-label">Pilot traits</div>`+Object.entries(ATTRS).map(([k,A])=>`<div class="rec"><span style="color:${A.c}">${A.n}<br><small style="color:var(--dim)">${A.d}</small></span><b>${attrOf(k)}/${ATTR_MAX}</b></div>`).join('');}
+
+
+/* ================= DEBUG: Story tests (v160) =================
+   Pause menu > Story tests. Plays any story beat on demand in sandbox mode: choices show their
+   outcome but nothing is paid, saved or marked as seen. Trait presets are the only buttons that save. */
+function openStoryTests(){
+  let o=$('#storyTests');if(o){o.remove();}
+  o=document.createElement('div');o.id='storyTests';
+  o.style.cssText='position:fixed;inset:0;z-index:73;background:rgba(2,3,10,.97);overflow:auto;padding:16px 14px max(20px,env(safe-area-inset-bottom))';
+  const B=(id,l)=>`<button type="button" class="btn ghost" data-st="${id}" style="width:auto;padding:7px 10px;font-size:12px;font-family:Oxanium,sans-serif;text-transform:none;letter-spacing:0">${l}</button>`;
+  const sec=(t,btns,note)=>`<div style="margin:0 0 14px"><div style="font-family:Silkscreen,monospace;font-size:11px;color:#7ff3ff;letter-spacing:.08em;margin-bottom:6px">${t}</div>${note?`<div style="color:var(--dim);font-size:12px;margin:-2px 0 6px">${note}</div>`:''}<div style="display:flex;flex-wrap:wrap;gap:6px">${btns}</div></div>`;
+  const tr=`Nerve ${attrOf('nerve')} · Rapport ${attrOf('rapport')} · Lore ${attrOf('lore')}`;
+  o.innerHTML=`<div style="max-width:620px;margin:0 auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b style="font-family:Silkscreen,monospace;color:#ffd84a;letter-spacing:.08em">STORY TESTS</b>${B('close','Close')}</div>
+    <p style="color:var(--dim);font-size:13px;margin:0 0 14px">Sandbox: choices show their result, but nothing is paid, saved or marked as seen.</p>
+    ${sec('THE WARDEN',B('open','Opening')+B('ending','Ending (after Ophiuchus)'))}
+    ${sec('WARDEN · BEFORE THE GATE',CONSTELLATIONS.map((c,i)=>B('gate:'+i,c.name)).join('')+B('react:lost','+ lost-world line')+B('react:lore','+ Lore reveal')+B('react:legend','+ Legend rumour'))}
+    ${sec('ENCOUNTERS · ARRIVAL',ENCOUNTERS.filter(e=>e.when==='arrival').map(e=>B('enc:'+e.id,(e.need?'↺ ':'')+e.who)).join(''),'↺ = callback to an earlier choice')}
+    ${sec('ENCOUNTERS · MIDPOINT',ENCOUNTERS.filter(e=>e.when==='mid').map(e=>B('enc:'+e.id,(e.need?'↺ ':'')+e.who)).join(''))}
+    ${sec('SHIP LOG',Object.keys(ARRIVE_LOG).map(k=>B('arr:'+k,'Arrive · '+SYSTEMS[k].type)).join('')+B('exit:win','Exit · terraformed')+B('exit:lose','Exit · world lost'))}
+    ${sec('RUN-TYPE ANOMALIES',Object.keys(ANOMALIES).filter(k=>ANOMALIES[k].rt).map(k=>B('anom:'+k,ANOMALIES[k].name)).join(''),'These use the real anomaly panel, so their result does apply.')}
+    ${sec('MECHANICS',B('trace','Gate Trace (this constellation)')+B('starline','Starline (needs a run in progress)')+B('legend','Legend milestone pick'))}
+    ${sec('TRAITS (saves)',B('tr:0','All 0')+B('tr:3','All 3')+B('tr:6','All 6')+B('tr:10','All 10'),'Now: <span id="stTr">'+tr+'</span>')}
+  </div>`;
+  document.body.append(o);
+  o.addEventListener('click',async e=>{const b=e.target.closest('[data-st]');if(!b)return;sfx.tick();const [k,v]=b.dataset.st.split(':');
+    if(k==='close'){o.remove();return;}
+    if(k==='open'){await talkScene({warden:true,erase:true,mode:'erase',who:'THE WARDEN',lines:WARDEN_OPEN,sandbox:true});return;}
+    if(k==='ending'){await playEnding(true);return;}
+    if(k==='gate'){const c=CONSTELLATIONS[+v];await wardenGateScene(c.name,(S.gal&&S.gal.num)||1,null,true);return;}
+    if(k==='react'){const c=(S.gal&&S.gal.cons&&S.gal.cons.name)||'Crux',line=v==='lost'?'You left Mirach as dust. I am grateful.':v==='lore'?WARDEN_LORE[0]:'They tell stories of you now. Stories are only names that refuse to die.';await wardenGateScene(c,1,line,true);return;}
+    if(k==='enc'){const x=ENCOUNTERS.find(q=>q.id===v);await talkScene({who:x.who.toUpperCase(),lines:x.lines,choices:x.ch,ws:x.ws,sandbox:true});return;}
+    if(k==='arr'){toast(`<b>SHIP LOG · TEST STAR</b><br>${pickLine(ARRIVE_LOG[v])}`,'#7ff3ff');return;}
+    if(k==='exit'){toast(`<b>SHIP LOG</b><br>${pickLine(v==='win'?EXIT_WIN:EXIT_LOSE,'Test World')}`,v==='win'?'#bdf7dc':'#ff8a95');return;}
+    if(k==='anom'){if(!S.gal){toast('Start a game first.','#ffb547');return;}o.remove();closePauseForTest();S.gal.pendingAnom={k:v,star:S.gal.at};openAnomaly();return;}
+    if(k==='trace'){const c=S.gal&&S.gal.cons?(CONSTELLATIONS[S.gal.ci]||CONSTELLATIONS.find(q=>q.name===S.gal.cons.name)):CONSTELLATIONS[0];const r=await gateTrace(c);toast(`Trace test: ${r.hit}/${r.total} lines, ${r.miss} misses. Not saved.`,'#7ff3ff');return;}
+    if(k==='starline'){if(scene!=='game'||!G.running){toast('Open this from the pause menu during a run.','#ffb547');return;}o.remove();closePauseForTest();setTimeout(()=>{if(B.busy||SL)return;B.busy=true;starline(7).then(()=>{B.busy=false;});},250);return;}
+    if(k==='legend'){const prev=STORY_SANDBOX;STORY_SANDBOX=true;const a=await pickAttr();STORY_SANDBOX=prev;toast(`Picked ${a?ATTRS[a].n:'nothing'}. Not saved.`,'#ffd84a');return;}
+    if(k==='tr'){S.attr={nerve:+v,rapport:+v,lore:+v};persist();o.querySelector('#stTr').textContent=`Nerve ${v} · Rapport ${v} · Lore ${v}`;return;}
+  });}
+function closePauseForTest(){const so=$('#sound');if(so)so.classList.add('off');const p=$('#pause');if(p)p.classList.add('off');if(scene==='game')setPaused(false);}
 
 async function flareBurn(){
   let n=0;
@@ -3446,7 +3560,7 @@ function consPick(opts){return new Promise(res=>{const o=document.createElement(
     const tx=document.createElement('div');tx.innerHTML=`<div style="font-family:var(--f-display);font-size:16px">${C.name}</div><div style="font-size:11px;color:#7f8fb2;margin-top:3px">${C.s.length} stars · ${C.e.length} lanes</div>`;
     b.append(cv,tx);b.onclick=()=>{sfx.tick();o.style.opacity='0';setTimeout(()=>{o.remove();res(i);},300);};row.append(b);}
   document.body.append(o);void o.offsetWidth;o.style.opacity='1';});}
-async function gateJump(){const g=S.gal;if(!g||!g.gateWon)return;sfx.launch();await launchCine('gate',null,'Jumping on');let ci;if(g.cons)ci=await consPick(consOptions());nextGalaxy(ci);}
+async function gateJump(){const g=S.gal;if(!g||!g.gateWon)return;sfx.launch();await launchCine('gate',null,'Jumping on');if(g.cons&&g.cons.name==='Ophiuchus'&&!S.endingSeen)await playEnding();let ci;if(g.cons)ci=await consPick(consOptions());nextGalaxy(ci);}
 function revealAround(g){const depth=1+Math.max(1,rle('comms'));let front=[g.at],seen=new Set(front);g.stars[g.at].seen=true;
   for(let d=0;d<depth;d++){const nx=[];for(const id of front)for(const j of g.stars[id].links)if(!seen.has(j)){seen.add(j);g.stars[j].seen=true;nx.push(j);}front=nx;}}
 const salvageOf=st=>Math.max(.25,1-.3*st.clears);
@@ -3648,7 +3762,7 @@ function moveStation(){
   S.bucks-=cost;glog().jumps++;persist();
   startWarp(st,()=>{
     const prev=g.stars[g.at],seen0=new Set(g.stars.filter(x=>x.seen).map(x=>x.id));
-    g.at=st.id;for(const q of g.stars)if(q.sold)for(const k in q.sold)q.sold[k]=Math.max(0,q.sold[k]-2);const fresh=!g.visited.includes(st.id);if(fresh){g.visited.push(st.id);rollAnomaly(g,st);}revealAround(g);
+    g.at=st.id;for(const q of g.stars)if(q.sold)for(const k in q.sold)q.sold[k]=Math.max(0,q.sold[k]-2);const fresh=!g.visited.includes(st.id);if(fresh){g.visited.push(st.id);rollAnomaly(g,st);logArrive(st);}revealAround(g);
     const lmRows=[];if(fresh&&lmActive(st)&&!st.lmDone){
       if(st.lm==='yard'){st.lmDone=true;if(rl('shipyard')<4){S.station.rooms.shipyard++;lmRows.push(['Ancient Shipyard','Shipyard +1 level','#7ff3ff','lm:yard']);}else{S.station.alloy+=3;lmRows.push(['Ancient Shipyard','+6 Alloy','#cfe0f5','lm:yard']);}}
       if(st.lm==='relay'){st.lmDone=true;S.legend=legendOf()+6;lmRows.push(['Relay Beacon','+6 ★ Legend','#c792ff','lm:relay']);}}
@@ -6676,7 +6790,7 @@ function drawDangerHUD(c,CW,CH,t){
 }
 
 /* ================= FLIGHT REPORT (dev) ================= */
-const BUILD='v159.1-starless';
+const BUILD='v160-starless';
 // brand: every visible name comes from GAME_NAME (title tags in the head are the only other copy)
 document.title=GAME_NAME;document.querySelectorAll('[data-gn]').forEach(e=>e.textContent=GAME_NAME);{const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=GAME_NAME;}
 function newReport(){return{spawn:{asteroid:0,enemy:0,planet:0,well:0,gunship:0,attack:0,pod:0},
@@ -7228,6 +7342,7 @@ $('#gPrev').onclick=()=>guideGo(gIdx-1);$('#gNext').onclick=()=>guideGo(gIdx+1);
 $('#debrief').addEventListener('click',e=>{if(!e.target.closest('button'))DB.skip=true;});
 $('#pauseBtn').onclick=()=>setPaused(true);
 $('#resumeBtn').onclick=()=>setPaused(false);
+$('#dbgStory').onclick=()=>{sfx.tick();openStoryTests();};
 $('#abandonBtn').onclick=()=>{if(TR){exitTrain(false);return;}paused=false;show('#pause',false);G.ending='abandon';systemFailed('abandon');};
 $('#muteBtn2').onclick=openSound;
 $('#rpClose').onclick=()=>show('#report',false);

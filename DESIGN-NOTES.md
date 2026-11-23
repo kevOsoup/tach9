@@ -129,3 +129,10 @@ Terraform is greyed out until the system has at least one cleared run and enough
 - **The Warden:** `WardenSprite` (48×72 procedural pixel sprite) embedded. New game opens with her scene (`wardenOpening`), and each constellation's Exodus Gate launch plays her scene with two of three choices (`WARDEN_GATE`, `GATE_CH`).
 - **Traits + encounters:** Nerve, Rapport, Lore (`S.attr`, max 10). Encounters at Arrival (new constellation) and Midpoint (first terraform) from `ENCOUNTERS`; choices check a trait, pay existing currencies (scaled 25% per constellation), and raise that trait by 1. Next-run modifiers in `S.nextMod` (gap, trace, charge). Legend milestones (`LEGEND_STEPS`) grant a free trait point, picked when the map opens (`storyTick`).
 - **Anomalies:** eight run-type anomalies (`rt`: trade, attack, survey, terra) with a 30% chance after a cleared run; map-arrival anomalies use only untagged ones.
+
+## v160 (story expansion)
+- **Encounters:** 24 total (`ENCOUNTERS`). New ones lean on Rapport. Choices can set `flag`s (`S.flags`); callback encounters (`need`) only appear once their flag is set, and get a 60% priority when eligible (pilgrims, hermit, refugees, map-drone).
+- **Ship log:** an arrival line per system type on first visit (`ARRIVE_LOG`, toast), and a debrief "Ship log" line for a terraformed world (`EXIT_WIN`) or a lost one (`EXIT_LOSE`). `S.seeded` / `S.lost` count worlds across the campaign.
+- **Warden reacts:** `wardenReact` inserts one line into her gate scene: a world you lost in this constellation, else the next unseen Lore reveal (every 3 Lore, `WARDEN_LORE`, `S.wardenLore`), else a Legend rumour (Legend 200+).
+- **Ending:** finishing Ophiuchus plays `playEnding` (Warden's last lines, then an epilogue tally) before the next constellation pick; `S.endingSeen`.
+- **Story tests:** Options > Story tests. Plays the opening, ending, any gate scene (with or without a reaction line), any encounter, ship-log lines, Gate Trace and the Legend pick in sandbox (`STORY_SANDBOX`: nothing paid, saved or marked seen). Run-type anomalies use the real panel. Starline fires from it during a run. Trait presets 0/3/6/10 do save.
