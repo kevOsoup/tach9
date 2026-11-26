@@ -219,7 +219,7 @@ button:disabled{cursor:default}
 #map .chart{flex:1 1 auto;min-height:240px}
 .swidget.full{top:8px}
 .swidget{max-height:calc(100% - 16px);overflow-y:auto;gap:6px;padding:8px 10px}.swidget:not(.full) .sw-dn,.swidget:not(.full) .sw-d small,.swidget:not(.full) .pull{display:none}.swidget:not(.full) .sw-d button{padding-top:6px;padding-bottom:6px}.swidget .pull{margin-top:14px}
-#swScan{display:none;width:100%;flex:1;min-height:0;border-radius:10px;background:radial-gradient(ellipse at 30% 35%,#14224a,#0a1122 72%)}
+#swScan{display:none;width:100%;flex:1 1 0;min-height:380px;border-radius:10px;background:radial-gradient(ellipse at 30% 35%,#14224a,#0a1122 72%)}
 .swidget.full #swScan{display:block}
 .sw-more{background:none;border:1px solid var(--bezel);border-radius:8px;color:var(--amber);font-family:var(--f-display);font-size:9px;letter-spacing:.1em;padding:7px}
 .freem{margin-left:auto;display:flex;align-items:center;gap:6px}.freem-b{width:54px;height:8px;border-radius:4px;background:#1a2440;overflow:hidden;border:1px solid #2b3b5e}.freem-b i{display:block;height:100%;transition:width .2s}.freem b{font-size:12px;color:var(--dim);font-weight:600;min-width:42px;text-align:right}
@@ -3448,7 +3448,7 @@ function drawScan(cv,ch,t){
   c.font='8px Silkscreen, monospace';c.textAlign='right';c.fillStyle=sv<1?'#ffb547':'rgba(56,224,155,.85)';c.fillText(`SALVAGE ${Math.round(sv*100)}%`,W-14,fy-16);c.textAlign='left';
   if(veil){const my=(areaTop+areaBot)/2;c.textAlign='center';c.font='10px Silkscreen, monospace';c.fillStyle='#ffb547';c.fillText('UNSURVEYED',W/2,my-14);c.font='600 13px Oxanium, sans-serif';c.fillStyle='#9fb6d9';c.fillText('Fly a Survey Run here to chart',W/2,my+6);c.fillText('its contacts, pursuer and twists',W/2,my+24);c.textAlign='left';}
   // alloy market (buy only where the ship is parked)
-  {const st=S.gal&&S.gal.stars[ch.starId];if(st){alloyInit(st);
+  {const st=cv.id!=='swScan'&&S.gal&&S.gal.stars[ch.starId];if(st){alloyInit(st);   // the star widget sells alloy from its header button, so skip the duplicate here
     const x0=52+lw+30,x1=W-14-pw-34,bw=Math.min(118,x1-x0-6),mx=(x0+x1)/2,price=alloyPrice(st),stock=st.alloy;
     if(bw>60){
       c.textAlign='center';c.font='10px Silkscreen, monospace';c.fillStyle=stock>0?'#cfe0f5':'#7f8fb2';c.fillText(stock>0?`ALLOY ×${stock}`:'SOLD OUT',mx,fy-22);
@@ -5118,7 +5118,7 @@ async function tachReport(){
   await new Promise(r=>setTimeout(r,order.length*300+900));
   MAP.rv0=0;MAP.rvOrder=null;if(sw)sw.style.visibility='';
   const nm=(captainName()||'Pilot').toUpperCase(),need=terraNeed(g),gname=g.stars[g.gate].name,first=g.num===1;
-  const news=first?['Swap two neighbouring tiles to match 3 or more. Each colour charges one ship system.','Launch a system to fly it. Clearing it earns credits and fills the catalyst bag.',`Park at a cleared star and press Terraform. Terraform ${need} worlds to unseal the Exodus Gate.`]
+  const news=first?['Swap any two tiles in the same row or column to match 3 or more. Each colour charges one ship system.','Launch a run at a system. Reaching its jump point earns credits and unlocks the next run type.',`Park at a cleared star and press Terraform. Terraform ${need} worlds to unseal the Exodus Gate.`]
     :[`${need} worlds to terraform before the Exodus Gate unseals.`,'Run type sets how each system fights, and how much it pays.'];
   const pr=askConfirm(`CONSTELLATION · ${g.cons.name.toUpperCase()}`,`<div class="br-pilot"><canvas id="rdPc" class="pix"></canvas><div><span>${nm} · PILOT READOUT</span><p>${first?'Welcome aboard. ':''}This is <b>${g.cons.name}</b>: ${g.stars.length} stars in a line, and the Exodus Gate waits at <b>${gname}</b>. Cross it, and the next constellation opens.</p></div></div><ul class="br-ul br-new">${news.map(t=>`<li><i>▸</i>${t}</li>`).join('')}</ul>`,'Understood');
   {const c=$('#rdPc');if(c)drawPortrait(c,S.pilot);}$('#cfNo').style.display='none';
@@ -6790,7 +6790,7 @@ function drawDangerHUD(c,CW,CH,t){
 }
 
 /* ================= FLIGHT REPORT (dev) ================= */
-const BUILD='v160-starless';
+const BUILD='v160.1-starless';
 // brand: every visible name comes from GAME_NAME (title tags in the head are the only other copy)
 document.title=GAME_NAME;document.querySelectorAll('[data-gn]').forEach(e=>e.textContent=GAME_NAME);{const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=GAME_NAME;}
 function newReport(){return{spawn:{asteroid:0,enemy:0,planet:0,well:0,gunship:0,attack:0,pod:0},
