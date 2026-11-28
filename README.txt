@@ -1,4 +1,4 @@
-TACH 9 · INSTALLABLE WEB APP · v74
+STARLESS · INSTALLABLE WEB APP
 
 WHAT IS IN THIS FOLDER
   index.html            the whole game
@@ -8,18 +8,19 @@ WHAT IS IN THIS FOLDER
   fonts/                the two pixel fonts, bundled for offline play
   NOTICES.txt           credits for the bundled fonts and QR library
 
-PUT IT ONLINE (pick one, all free, all give you https)
-  GitHub Pages: create a repository, upload everything in this folder (not the folder itself),
-                then Settings > Pages > Deploy from branch > main / root.
-  Netlify:      app.netlify.com/drop and drag this folder onto the page.
-  Cloudflare Pages: Workers & Pages > Create > Pages > Upload assets.
+PUT IT ONLINE
+  Use Node 24, run npm ci, then npm run deploy.
+  Wrangler builds and publishes only dist/ to Cloudflare Workers Static Assets.
+  See README.md for first-time login and automatic GitHub deployments.
+  The free address is https://starless.kevosoup.workers.dev.
 
 TELL TESTERS
   Android (Chrome): open the link, tap "Install app" (or menu > Install app).
   iPhone (Safari):  open the link, tap Share > Add to Home Screen. It must be Safari.
-  Then play from the new Tach 9 icon. Saves stay on that phone.
+  Then play from the new Starless icon. Saves stay on that phone and website address.
   To send feedback: Settings > Tester report, screenshot it, send the screenshot.
 
 UPDATING
-  Re-upload a new version of this folder. Testers get it automatically: the first launch after
-  an update still shows the old version while the new one downloads; the next launch is new.
+  Push to the connected deployment branch, or run npm run deploy.
+  The build automatically updates the offline-cache version. The first launch after
+  an update can show the old version while the new one downloads; the next launch is new.

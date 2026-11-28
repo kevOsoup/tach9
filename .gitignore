@@ -1,2 +1,9 @@
 .local-server.pid
 .local-server.log
+
+# Web build, dependencies, and local Cloudflare credentials
+dist/
+node_modules/
+.wrangler/
+.dev.vars*
+.env*
