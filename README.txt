@@ -12,7 +12,8 @@ PUT IT ONLINE
   Use Node 24, run npm ci, then npm run deploy.
   Wrangler builds and publishes only dist/ to Cloudflare Workers Static Assets.
   See README.md for first-time login and automatic GitHub deployments.
-  The free address is https://starless.kevosoup.workers.dev.
+  Play at https://starlessgame.com.
+  Free alternate address: https://starless.kevosoup.workers.dev.
 
 TELL TESTERS
   Android (Chrome): open the link, tap "Install app" (or menu > Install app).
@@ -21,6 +22,7 @@ TELL TESTERS
   To send feedback: Settings > Tester report, screenshot it, send the screenshot.
 
 UPDATING
-  Push to the connected deployment branch, or run npm run deploy.
+  Once the deployment secret and workflow are set up in Mym111/tach9, pushes to
+  main deploy automatically. Until then, run npm run deploy locally.
   The build automatically updates the offline-cache version. The first launch after
   an update can show the old version while the new one downloads; the next launch is new.

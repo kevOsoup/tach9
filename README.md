@@ -6,7 +6,8 @@ A spacefaring match-three game, formerly Tach 9.
 
 Starless uses Cloudflare Workers Static Assets with no server-side Worker,
 database, or paid binding. Static requests and asset storage are free. Keep the
-account on the Free plan. The free address is `https://starless.kevosoup.workers.dev`.
+account on the Free plan. Play at [starlessgame.com](https://starlessgame.com).
+The free alternate address is `https://starless.kevosoup.workers.dev`.
 
 Use Node 24 (`nvm use` if you use nvm), then:
 
@@ -25,38 +26,42 @@ change reaches installed copies. Never publish the repository root or `build/`.
 
 ### Automatic deployments
 
-Connect the existing `starless` Worker under **Settings > Builds** with:
+The production source is `Mym111/tach9`, branch `main`.
+`.github/workflows/deploy.yml` runs the pinned Wrangler CLI on pushes to `main`
+and manual runs from that branch. It installs dependencies with `npm ci`, then
+runs `npm run deploy`. The repository guard prevents forks from deploying.
 
-| Setting | Value |
-| --- | --- |
-| GitHub repository | `kevOsoup/tach9` (your fork) |
-| Production branch | `local-server` (the current working branch) |
-| Root directory | `/` |
-| Build command | Leave empty; Wrangler runs `npm run build` |
-| Deploy command | `npm run deploy` |
-| Node version | `24` (from `.nvmrc`) |
-| Builds for other branches | Disabled |
+One-time setup by the repository owner or a collaborator:
 
-Once connected, pushes to `local-server` rebuild and deploy through Wrangler.
-Cloudflare installs the pinned dependencies from `package-lock.json`. This uses
-Workers Builds, so no GitHub Actions deploy secret is required. The Free plan
-includes 3,000 build minutes per month; keep paid upgrades disabled.
+1. Merge the Starless deployment files into `Mym111/tach9` on `main`.
+2. In the Cloudflare `starless` Worker, open **Settings > Builds > API token for
+   external CI/CD > Create token** and create a token scoped to this Worker.
+3. In GitHub **Settings > Secrets and variables > Actions**, add the token as the
+   repository secret `CLOUDFLARE_API_TOKEN`. Never commit its value.
+4. Run **Actions > Deploy Starless > Run workflow** on `main` and check that the
+   deployment succeeds. Later pushes deploy automatically.
+
+Auto-deploy remains pending until this setup is completed. The live site can
+still be updated with `npm run deploy` from an authenticated local checkout.
+Cloudflare's direct Git integration does not list another person's personal
+repositories, so this project uses GitHub Actions instead of Workers Builds.
+Standard GitHub-hosted runners are free for this public repository.
 
 ### Domains and saves
 
-The `workers.dev` address costs $0, including HTTPS. A subdomain of an existing
-domain, such as `starless.kevschwartz.com`, also needs no new domain registration.
-A separately registered domain has an annual registration/renewal cost. Add a
-chosen domain under **Settings > Domains & Routes > Add > Custom Domain**, then
-record the custom domain in `wrangler.jsonc` so future deployments preserve it.
+`starlessgame.com` is registered with Cloudflare for $11.17 for the first year.
+Automatic annual renewal is enabled; the currently quoted renewal is $11.17
+and future prices can change. Hosting and HTTPS use Cloudflare's Free plan.
+The custom domain is recorded in `wrangler.jsonc`, so Wrangler preserves it on
+deployments. The `workers.dev` address remains available at no extra cost.
 
 Saves live in the browser on each device and are tied to the site's origin.
 Changing from localhost or `workers.dev` to a custom domain does not migrate
 progress automatically. Renaming the game on the same origin preserves saves.
 
 Sources: [static hosting pricing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/),
-[Workers Builds setup](https://developers.cloudflare.com/workers/ci-cd/builds/),
-[build limits](https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/).
+[Wrangler with GitHub Actions](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/),
+[Git integration access](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/).
 
 ## Local server
 
