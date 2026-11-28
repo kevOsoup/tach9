@@ -26,7 +26,10 @@ change reaches installed copies. Never publish the repository root or `build/`.
 
 ### Automatic deployments
 
-The production source is `Mym111/tach9`, branch `main`.
+The production source is `Mym111/tach9`, branch `main`. It includes game
+build **v160.6** from `v137-terra`, with Starless branding. GitHub Pages follows
+`v137-terra` separately; merge future game updates into `main` to release them
+on `starlessgame.com`, preserving the Starless name and deployment files.
 `.github/workflows/deploy.yml` runs the pinned Wrangler CLI on pushes to `main`
 and manual runs from that branch. It installs dependencies with `npm ci`, then
 runs `npm run deploy`. The repository guard prevents forks from deploying.

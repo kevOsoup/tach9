@@ -1,7 +1,7 @@
 {
  "name": "Starless",
  "short_name": "Starless",
- "description": "Push your station past the speed of light, one jump at a time.",
+ "description": "Match tiles, run your ship through the constellations and terraform new worlds.",
  "id": "./",
  "start_url": "./",
  "scope": "./",
