@@ -2612,12 +2612,14 @@ function starlineInside(path){ // cells whose centres sit inside the closed poly
   return out;}
 function starline(chain){
   return new Promise(res=>{
-    STARLINE_T=6+.1*starlineCap();SL={t:0,path:[],cap:starlineCap(),loop:null,done:false,end:0,res,chain,down:false};drag=null;B.sel=null;
-        sfx.special();if(G.R)G.R.starlines=(G.R.starlines||0)+1;setTimeout(()=>{if(SL)coach('starline');},400);
+    STARLINE_T=6+.1*starlineCap();
+    const burst=Array.from({length:70},(_,i)=>{const a=Math.random()*6.283,v=.35+Math.random()*1.1;return{a,v,sz:Math.random()<.18?3:Math.random()<.5?2:1,tw:Math.random()*6,col:Math.random()<.2?'#ffd84a':Math.random()<.35?'#c792ff':'#e8f4ff'};});
+    SL={t:0,intro:STARLINE_INTRO,path:[],hits:[],cap:starlineCap(),loop:null,done:false,end:0,res,chain,down:false,burst};drag=null;B.sel=null;
+    starlineBoom();boardShake(6);if(G.R)G.R.starlines=(G.R.starlines||0)+1;setTimeout(()=>{if(SL)coach('starline');},400);
   });}
 function starlineAdd(cell){
-  const s=SL;if(!s||s.done||!cell)return;const p=s.path,last=p[p.length-1];
-  if(!p.length){p.push(cell);tone(520,.08,'triangle',.04);return;}
+  const s=SL;if(!s||s.done||!cell||s.t<s.intro)return;const p=s.path,last=p[p.length-1];
+  if(!p.length){p.push(cell);s.hits.push({r:cell[0],c:cell[1],t0:s.t,first:true});tone(520,.08,'triangle',.04);tone(1040,.25,'sine',.02,1.5);return;}
   if(last[0]===cell[0]&&last[1]===cell[1])return;
   if(Math.max(Math.abs(cell[0]-last[0]),Math.abs(cell[1]-last[1]))!==1)return;   // neighbours only (diagonals allowed)
   if(p.length>=4&&cell[0]===p[0][0]&&cell[1]===p[0][1]&&!starlineCrosses(p,last,cell)){s.loop=starlineInside(p);starlineFinish();return;}
@@ -2625,7 +2627,7 @@ function starlineAdd(cell){
   if(p.some(q=>q[0]===cell[0]&&q[1]===cell[1])||starlineCrosses(p,last,cell)){sfx.bad();return;}
   if(p.length>=s.cap){boardPop('LINE FULL',cell[1]+.5,cell[0]+.5,'#ffb547');starlineFinish();return;}
   const t=B.grid[cell[0]][cell[1]];if(!t)return;
-  p.push(cell);tone(520+p.length*28,.07,'triangle',.04);}
+  p.push(cell);s.hits.push({r:cell[0],c:cell[1],t0:s.t,from:last});tone(520+p.length*28,.07,'triangle',.04);tone(1300+p.length*40,.18,'sine',.015,1.4);}
 async function starlineFinish(){
   const s=SL;if(!s||s.done)return;s.done=true;s.end=0;
   const cells=s.path.length>=2?s.path.concat(s.loop||[]):[];
@@ -2634,12 +2636,27 @@ async function starlineFinish(){
   if(cells.length){const set=new Set(cells.map(([r,c])=>r*COLS+c));    await clearCells(set,s.chain,[],new Map());await collapse();
     if(G.R)G.R.starTiles=(G.R.starTiles||0)+set.size;}
   const r=s.res;SL=null;r(cells.length);}
-function updateStarline(dt){const s=SL;if(!s||s.done)return;s.t+=dt;if(s.t>=STARLINE_T)starlineFinish();}
+const STARLINE_INTRO=1.2;
+function starlineBoom(){ // slow-motion "boooom": a falling sub-bass, a soft swell of air and a high shimmer
+  tone(95,2.4,'sine',.18,.32);tone(48,2.8,'sine',.14,.55);tone(190,1.6,'triangle',.05,.3);noise(1.8,.08);
+  tone(1760,1.1,'sine',.018,.6,.12);tone(2637,.9,'sine',.012,.7,.3);sfx.special();}
+function updateStarline(dt){const s=SL;if(!s)return;s.t+=dt;if(s.done)return;if(s.t>=s.intro+STARLINE_T)starlineFinish();}
 function drawStarline(){
   const s=SL;if(!s)return;const c=B.ctx,T=B.tile;if(!T)return;
   c.setTransform(dpr,0,0,dpr,0,0);c.save();
-  const a=s.done?.35:.7;c.fillStyle=`rgba(3,4,16,${a})`;c.fillRect(0,0,B.w,B.h);
-  const tw=SP.t||0;
+  const ui=Math.min(1,s.t/s.intro),ease=1-Math.pow(1-ui,3);
+  const a=s.done?.35:.72*ease;c.fillStyle=`rgba(3,4,16,${a})`;c.fillRect(0,0,B.w,B.h);
+  const tw=SP.t||0,cx0=B.w/2,cy0=B.h/2,R0=Math.hypot(B.w,B.h)*.62;
+  if(s.t<s.intro+.8){ // the burst: stars thrown out from the centre in slow motion, then fading as the board settles
+    const bt=s.t,k=1-Math.exp(-bt*1.6),fade=Math.max(0,1-Math.max(0,bt-s.intro*.55)/1.25);
+    const fl=Math.max(0,1-bt*2.2);if(fl){c.fillStyle=`rgba(232,244,255,${fl*.35})`;c.fillRect(0,0,B.w,B.h);}
+    c.strokeStyle=`rgba(127,243,255,${.6*fade})`;c.lineWidth=2;c.beginPath();c.arc(cx0,cy0,R0*k*.9,0,6.283);c.stroke();
+    c.strokeStyle=`rgba(199,146,255,${.35*fade})`;c.lineWidth=6;c.beginPath();c.arc(cx0,cy0,R0*k*.75,0,6.283);c.stroke();
+    s.burst.forEach(b=>{const d=R0*b.v*k,x=cx0+Math.cos(b.a)*d,y=cy0+Math.sin(b.a)*d,al=fade*(.6+.4*Math.sin(bt*9+b.tw));if(al<=0)return;
+      c.globalAlpha=al*.35;c.strokeStyle=b.col;c.lineWidth=b.sz;c.beginPath();c.moveTo(x,y);c.lineTo(x-Math.cos(b.a)*b.sz*6*(1-k+.2),y-Math.sin(b.a)*b.sz*6*(1-k+.2));c.stroke();
+      c.globalAlpha=al;c.fillStyle=b.col;c.fillRect(x-b.sz/2,y-b.sz/2,b.sz,b.sz);});c.globalAlpha=1;
+    if(s.t<s.intro){const ts=1.6-.6*ease;c.save();c.translate(cx0,cy0);c.scale(ts,ts);c.textAlign='center';c.font=`700 ${Math.max(16,T*.42)}px Silkscreen, monospace`;
+      c.fillStyle=`rgba(127,243,255,${Math.min(1,ui*2)*(1-Math.max(0,ui-.75)*4)})`;c.fillText('STARLINE',0,T*.14);c.restore();}}
   for(let r=0;r<ROWS;r++)for(let cc=0;cc<COLS;cc++){const x=(cc+.5)*T,y=(r+.5)*T,k=(r*7+cc*13)%5;
     c.fillStyle=`rgba(200,220,255,${.35+.25*Math.sin(tw*2+k)})`;c.fillRect(x-1,y-1,2,2);}
   if(s.loop&&s.loop.length){c.fillStyle='rgba(255,216,74,.22)';s.loop.forEach(([r,cc])=>c.fillRect(cc*T+2,r*T+2,T-4,T-4));}
@@ -2647,8 +2664,15 @@ function drawStarline(){
   if(p.length){c.lineCap='round';c.lineJoin='round';
     for(const[w,col]of[[T*.34,'rgba(199,146,255,.25)'],[T*.12,'#7ff3ff']]){c.strokeStyle=col;c.lineWidth=w;c.beginPath();
       p.forEach(([r,cc],i)=>{const x=(cc+.5)*T,y=(r+.5)*T;i?c.lineTo(x,y):c.moveTo(x,y);});if(s.loop)c.closePath();c.stroke();}
-    p.forEach(([r,cc],i)=>{const x=(cc+.5)*T,y=(r+.5)*T;c.fillStyle=i===0?'#ffd84a':'#e8f4ff';c.beginPath();c.arc(x,y,T*.13,0,Math.PI*2);c.fill();});}
-  if(!s.done){const f=1-s.t/STARLINE_T;c.fillStyle='rgba(127,243,255,.85)';c.fillRect(6,6,(B.w-12)*f,4);
+    p.forEach(([r,cc],i)=>{const x=(cc+.5)*T,y=(r+.5)*T,h=s.hits.find(q=>q.r===r&&q.c===cc),age=h?s.t-h.t0:9,pop=age<.25?1+.9*(1-age/.25):1;
+      c.fillStyle=i===0?'#ffd84a':'#e8f4ff';c.beginPath();c.arc(x,y,T*.13*pop,0,Math.PI*2);c.fill();});}
+  // each touched star: the tile lights, a ring ripples out and four rays flick away
+  s.hits=s.hits.filter(h=>s.t-h.t0<.6);
+  s.hits.forEach(h=>{const age=s.t-h.t0,q=age/.6,x=(h.c+.5)*T,y=(h.r+.5)*T,col=h.first?'255,216,74':'127,243,255';
+    c.fillStyle=`rgba(${col},${.28*(1-q)})`;c.fillRect(h.c*T+3,h.r*T+3,T-6,T-6);
+    c.strokeStyle=`rgba(${col},${.9*(1-q)})`;c.lineWidth=2.5*(1-q)+.5;c.beginPath();c.arc(x,y,T*(.18+.42*q),0,6.283);c.stroke();
+    c.strokeStyle=`rgba(232,244,255,${.8*(1-q)})`;c.lineWidth=1.5;for(let k=0;k<4;k++){const an=k*1.5708+.785,r1=T*(.2+.25*q),r2=T*(.3+.4*q);c.beginPath();c.moveTo(x+Math.cos(an)*r1,y+Math.sin(an)*r1);c.lineTo(x+Math.cos(an)*r2,y+Math.sin(an)*r2);c.stroke();}});
+  if(!s.done&&s.t>=s.intro){const f=1-(s.t-s.intro)/STARLINE_T;c.fillStyle='rgba(127,243,255,.85)';c.fillRect(6,6,(B.w-12)*f,4);
     c.font=`700 ${Math.max(11,T*.22)}px Silkscreen, monospace`;c.textAlign='right';c.fillStyle='#e8f4ff';c.fillText(`${p.length}/${s.cap}`,B.w-8,24);
     c.textAlign='left';c.fillStyle='#7ff3ff';c.fillText(p.length?'STARLINE':'STARLINE · DRAW THROUGH THE STARS',8,24);}
   c.restore();}
@@ -6834,7 +6858,7 @@ function drawDangerHUD(c,CW,CH,t){
 }
 
 /* ================= FLIGHT REPORT (dev) ================= */
-const BUILD='v160.3-starless';
+const BUILD='v160.4-starless';
 // brand: every visible name comes from GAME_NAME (title tags in the head are the only other copy)
 document.title=GAME_NAME;document.querySelectorAll('[data-gn]').forEach(e=>e.textContent=GAME_NAME);{const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=GAME_NAME;}
 function newReport(){return{spawn:{asteroid:0,enemy:0,planet:0,well:0,gunship:0,attack:0,pod:0},
