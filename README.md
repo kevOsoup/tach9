@@ -1,6 +1,22 @@
 # tach9
 Mym Match 3
 
+## Local server
+
+Requires Python 3. From this repository, run:
+
+```sh
+./server.sh start
+./server.sh status
+./server.sh stop
+```
+
+Open [http://localhost:8000](http://localhost:8000) after starting. The server runs
+in the background, so you can close the terminal. It serves this repository even
+when the script is called from another directory and only listens on your computer.
+Logs are written to `.local-server.log`; the log and PID file are ignored by Git.
+Starting or stopping it again is safe. `status` exits with code 1 when it is stopped.
+
 ## Renaming the game
 
 "Tach 9" is a working title. To rename:
