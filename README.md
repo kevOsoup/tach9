@@ -31,9 +31,9 @@ The production source is `Mym111/tach9`, branch `main`.
 and manual runs from that branch. It installs dependencies with `npm ci`, then
 runs `npm run deploy`. The repository guard prevents forks from deploying.
 
-One-time setup by the repository owner or a collaborator:
+Deployment authentication (already configured; use these steps to rotate the token):
 
-1. Merge the Starless deployment files into `Mym111/tach9` on `main`.
+1. Keep the deployment files on `Mym111/tach9` branch `main`.
 2. In the Cloudflare `starless` Worker, open **Settings > Builds > API token for
    external CI/CD > Create token** and create a token scoped to this Worker.
 3. In GitHub **Settings > Secrets and variables > Actions**, add the token as the
@@ -41,8 +41,9 @@ One-time setup by the repository owner or a collaborator:
 4. Run **Actions > Deploy Starless > Run workflow** on `main` and check that the
    deployment succeeds. Later pushes deploy automatically.
 
-Auto-deploy remains pending until this setup is completed. The live site can
-still be updated with `npm run deploy` from an authenticated local checkout.
+Pushes to `main` deploy automatically. Check **Actions > Deploy Starless** for
+status and logs. The live site can also be updated with `npm run deploy` from
+an authenticated local checkout.
 Cloudflare's direct Git integration does not list another person's personal
 repositories, so this project uses GitHub Actions instead of Workers Builds.
 Standard GitHub-hosted runners are free for this public repository.

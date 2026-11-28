@@ -22,7 +22,7 @@ TELL TESTERS
   To send feedback: Settings > Tester report, screenshot it, send the screenshot.
 
 UPDATING
-  Once the deployment secret and workflow are set up in Mym111/tach9, pushes to
-  main deploy automatically. Until then, run npm run deploy locally.
+  Push to main in Mym111/tach9 to deploy automatically. Check GitHub Actions for
+  deployment status. You can also run npm run deploy from an authenticated checkout.
   The build automatically updates the offline-cache version. The first launch after
   an update can show the old version while the new one downloads; the next launch is new.
