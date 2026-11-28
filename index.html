@@ -161,7 +161,6 @@ button:disabled{cursor:default}
 .mk-near div{display:grid;grid-template-columns:1fr auto 52px;gap:8px;align-items:center;font-size:12px;color:var(--dim);padding:0 4px}
 .mk-near b{text-align:right;color:var(--bucks);font-weight:600}
 .srow.dbg span{color:#ff8a95}
-#dbgSeg button,#dbgTf button,#dbgOd button{white-space:nowrap}
 .htabs[hidden]+.hg-body{margin-top:14px}
 .toast{position:absolute;left:50%;top:calc(76px + env(safe-area-inset-top,0px));z-index:8;transform:translate(-50%,-14px);opacity:0;pointer-events:none;transition:opacity .3s,transform .35s cubic-bezier(.2,.7,.2,1);
   background:rgba(8,14,28,.95);border:1px solid var(--tc);box-shadow:0 0 22px color-mix(in srgb,var(--tc) 35%,transparent);border-radius:12px;padding:10px 16px;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:220px;text-align:center}
@@ -992,6 +991,7 @@ i.od-g{font-style:normal;width:30px;text-align:center;flex:none;font-size:20px;l
         <button class="btn" id="resumeBtn">Resume</button>
         <button class="btn ghost" id="guideBtn2">Field guide</button>
         <button class="btn ghost" id="muteBtn2">Settings</button>
+        <button class="btn ghost" id="pauseDebug">Debug</button>
         <button class="btn ghost danger" id="abandonBtn">Abandon system</button>
       </div>
     </div>
@@ -1041,12 +1041,7 @@ i.od-g{font-style:normal;width:30px;text-align:center;flex:none;font-size:20px;l
       <div class="srow"><span>Captain’s tips</span><button class="tog" id="togTips">On</button></div>
       <div class="srow"><span>Tester mode</span><button class="tog" id="togQA">On</button></div>
       <div class="srow"><span>Launch countdown</span><div class="seg" id="cdSeg"><button data-v="0">Off</button><button data-v="3">3s</button><button data-v="5">5s</button></div></div>
-      <div class="srow dbg"><span>Difficulty</span><div class="seg" id="difSeg"><button type="button" data-d="0.7">Easy</button><button type="button" data-d="1">Normal</button><button type="button" data-d="1.3">Hard</button></div></div>
-      <div class="srow dbg"><span>Debug</span><div class="seg" id="dbgSeg"><button data-k="cr">+500 CR</button><button data-k="al">+10 Alloy</button></div></div>
-      <div class="srow dbg"><span>Test Overdrive</span><div class="seg" id="dbgOd"><button type="button" data-m="counter">Counter</button><button type="button" data-m="pipe">Fuel</button><button type="button" data-m="repair">Repair</button><button type="button" data-m="storm">Slots</button><button type="button" data-m="burn">Burn</button><button type="button" data-m="rail">Rail</button></div></div>
-      <div class="srow dbg"><span>Terraform Run (prototype)</span><div class="seg" id="dbgTRun"><button type="button" data-t="1">Easy</button><button type="button" data-t="3">Mid</button><button type="button" data-t="6">Hard</button></div></div>
-      <div class="srow dbg"><span>Test Terraform</span><div class="seg" id="dbgTf"><button type="button" data-t="0">Easy</button><button type="button" data-t="9">Mid</button><button type="button" data-t="16">Hard</button></div></div>
-      <div class="srow dbg"><span>Story tests</span><div class="seg"><button type="button" id="dbgStory">Open</button></div></div>
+      <button class="btn ghost" id="optDebug">Debug</button>
       <button class="btn ghost" id="optTips">Replay Pilot Tips</button>
       <button class="btn ghost" id="optQA">Tester report</button>
       <button class="btn ghost" id="optReport">Campaign report</button>
@@ -1922,7 +1917,6 @@ function renderSound(){
   const tg=(id,on)=>{const b=$(id);b.setAttribute('aria-pressed',on?'true':'false');b.textContent=on?'On':'Off';};
   tg('#togMusic',AUD.music);tg('#togSfx',AUD.sfx);tg('#togZoom',AUD.zoom!==false);tg('#togBrief',AUD.brief!==false);tg('#togQA',AUD.tester!==false);tg('#togTips',AUD.tips!==false);tg('#togShake',AUD.shake!==false);
   document.querySelectorAll('#cdSeg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===(AUD.cd??3)?'true':'false'));
-  document.querySelectorAll('#difSeg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===(AUD.dif??1)?'true':'false'));
   $('#volMaster').value=AUD.master;$('#volMusic').value=AUD.mv;$('#volSfx').value=AUD.sv;
   $('#volMusic').disabled=!AUD.music;$('#volSfx').disabled=!AUD.sfx;
   $('#volMasterV').textContent=AUD.master;$('#volMusicV').textContent=AUD.mv;$('#volSfxV').textContent=AUD.sv;
@@ -2906,49 +2900,80 @@ function attrHTML(){return `<div class="hg-label">Pilot traits</div>`+Object.ent
 /* ================= DEBUG: Story tests (v160) =================
    Pause menu > Story tests. Plays any story beat on demand in sandbox mode: choices show their
    outcome but nothing is paid, saved or marked as seen. Trait presets are the only buttons that save. */
-function openStoryTests(){
-  let o=$('#storyTests');if(o){o.remove();}
-  o=document.createElement('div');o.id='storyTests';
-  o.style.cssText='position:fixed;inset:0;z-index:73;background:rgba(2,3,10,.97);overflow:auto;padding:16px 14px max(20px,env(safe-area-inset-bottom))';
-  const B=(id,l)=>`<button type="button" class="btn ghost" data-st="${id}" style="width:auto;padding:7px 10px;font-size:12px;font-family:Oxanium,sans-serif;text-transform:none;letter-spacing:0">${l}</button>`;
-  const sec=(t,btns,note)=>`<div style="margin:0 0 14px"><div style="font-family:Silkscreen,monospace;font-size:11px;color:#7ff3ff;letter-spacing:.08em;margin-bottom:6px">${t}</div>${note?`<div style="color:var(--dim);font-size:12px;margin:-2px 0 6px">${note}</div>`:''}<div style="display:flex;flex-wrap:wrap;gap:6px">${btns}</div></div>`;
-  const tr=`Nerve ${attrOf('nerve')} · Rapport ${attrOf('rapport')} · Lore ${attrOf('lore')}`;
+/* ================= DEBUG MENU (v160.3) =================
+   One place for every test tool: Pause menu > Debug, or Settings > Debug from the map.
+   Tabs: Tools (economy, difficulty, Overdrive and Terraform tests, traits, mechanics),
+   Story (Warden, gate scenes, encounters, ship log, anomalies) and Cinematics.
+   Story scenes and cinematics run in sandbox: nothing is paid, saved or marked as seen. */
+let DBG_TAB='tools';
+const OD_TESTS=[['counter','Counter'],['pipe','Fuel'],['repair','Repair'],['storm','Slots'],['burn','Burn'],['rail','Rail']];
+function openDebug(tab){
+  if(tab)DBG_TAB=tab;
+  let o=$('#dbgMenu');if(!o){o=document.createElement('div');o.id='dbgMenu';document.body.append(o);o.addEventListener('click',dbgClick);}
+  o.style.cssText='position:fixed;inset:0;z-index:73;background:#03050d;overflow:auto;padding:max(14px,env(safe-area-inset-top)) 14px max(20px,env(safe-area-inset-bottom))';
+  const B=(id,l,on)=>`<button type="button" class="btn ghost" data-st="${id}" style="width:auto;padding:7px 10px;font-size:12px;font-family:Oxanium,sans-serif;text-transform:none;letter-spacing:0;${on?'border-color:#ffd84a;color:#ffd84a':''}">${l}</button>`;
+  const card=(t,body,note)=>`<div style="border:1px solid var(--bezel);border-radius:10px;padding:10px 12px;margin:0 0 10px;background:rgba(20,30,52,.5)"><div style="font-family:Silkscreen,monospace;font-size:11px;color:#7ff3ff;letter-spacing:.08em;margin-bottom:6px">${t}</div>${note?`<div style="color:var(--dim);font-size:12px;margin:-2px 0 8px">${note}</div>`:''}<div style="display:flex;flex-wrap:wrap;gap:6px">${body}</div></div>`;
+  const inRun=scene==='game'&&G.running&&!G.ending,onMap=scene==='map'||scene==='station'||scene==='hangar';
+  const tabs=[['tools','Tools'],['story','Story'],['cine','Cinematics']].map(([k,l])=>`<button type="button" data-st="tab:${k}" style="flex:1;padding:9px 6px;border:0;border-bottom:2px solid ${DBG_TAB===k?'#ffd84a':'transparent'};background:none;color:${DBG_TAB===k?'#ffd84a':'var(--dim)'};font-family:Silkscreen,monospace;font-size:12px;letter-spacing:.08em;cursor:pointer">${l.toUpperCase()}</button>`).join('');
+  const where=inRun?'In a run':onMap?'On the map':'Menu';
+  let body='';
+  if(DBG_TAB==='tools'){const dif=AUD.dif??1;
+    body=card('ECONOMY',B('cr','+500 CR')+B('al','+10 Alloy')+B('data','+50 Data'))
+      +card('DIFFICULTY',[[.7,'Easy'],[1,'Normal'],[1.3,'Hard']].map(([v,l])=>B('dif:'+v,l,dif===v)).join(''))
+      +card('OVERDRIVE MINI-GAMES',OD_TESTS.map(([m,l])=>B('od:'+m,l)).join(''),'Plays the mini-game with nothing paid out.')
+      +card('TERRAFORM',B('trun:1','Terraform Run · Easy')+B('trun:3','Mid')+B('trun:6','Hard')+'<span style="flex-basis:100%"></span>'+B('tf:0','Old reels test · Easy')+B('tf:9','Mid')+B('tf:16','Hard'),'From the map or ship. A dummy world: nothing is saved.')
+      +card('MECHANICS',B('trace','Gate Trace')+B('starline','Starline')+B('legend','Legend milestone pick'),'Starline needs a run in progress.')
+      +card('PILOT TRAITS · SAVES',[0,3,6,10].map(v=>B('tr:'+v,'All '+v)).join(''),`Now: Nerve ${attrOf('nerve')} · Rapport ${attrOf('rapport')} · Lore ${attrOf('lore')}`);}
+  else if(DBG_TAB==='story'){
+    body=card('THE WARDEN',B('open','Opening')+B('ending','Ending (after Ophiuchus)'))
+      +card('WARDEN · BEFORE THE GATE',CONSTELLATIONS.map((c,i)=>B('gate:'+i,c.name)).join('')+'<span style="flex-basis:100%"></span>'+B('react:lost','+ lost-world line')+B('react:lore','+ Lore reveal')+B('react:legend','+ Legend rumour'))
+      +card('ENCOUNTERS · ARRIVAL',ENCOUNTERS.filter(e=>e.when==='arrival').map(e=>B('enc:'+e.id,(e.need?'↺ ':'')+e.who)).join(''),'↺ = callback to an earlier choice')
+      +card('ENCOUNTERS · MIDPOINT',ENCOUNTERS.filter(e=>e.when==='mid').map(e=>B('enc:'+e.id,(e.need?'↺ ':'')+e.who)).join(''))
+      +card('SHIP LOG',Object.keys(ARRIVE_LOG).map(k=>B('arr:'+k,'Arrive · '+SYSTEMS[k].type)).join('')+B('exit:win','Exit · terraformed')+B('exit:lose','Exit · world lost'))
+      +card('RUN-TYPE ANOMALIES',Object.keys(ANOMALIES).filter(k=>ANOMALIES[k].rt).map(k=>B('anom:'+k,ANOMALIES[k].name)).join(''),'Uses the real anomaly panel, so the result does apply.');}
+  else{
+    body=card('FULL SCREEN',CINE_LAUNCH.map(([m,l])=>B('lc:'+m,l)).join('')+B('lcall','▶ Play all'),'Tap a cinematic to skip it.')
+      +card('IN A RUN',cineRun().map(([k,l],i)=>B('rc:'+i,l)).join('')+B('rcall','▶ Play all'),'Open Debug from the pause menu during a run. The run is frozen while they play.');}
   o.innerHTML=`<div style="max-width:620px;margin:0 auto">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b style="font-family:Silkscreen,monospace;color:#ffd84a;letter-spacing:.08em">STORY TESTS</b>${B('close','Close')}</div>
-    <p style="color:var(--dim);font-size:13px;margin:0 0 14px">Sandbox: choices show their result, but nothing is paid, saved or marked as seen.</p>
-    ${sec('THE WARDEN',B('open','Opening')+B('ending','Ending (after Ophiuchus)'))}
-    ${sec('WARDEN · BEFORE THE GATE',CONSTELLATIONS.map((c,i)=>B('gate:'+i,c.name)).join('')+B('react:lost','+ lost-world line')+B('react:lore','+ Lore reveal')+B('react:legend','+ Legend rumour'))}
-    ${sec('ENCOUNTERS · ARRIVAL',ENCOUNTERS.filter(e=>e.when==='arrival').map(e=>B('enc:'+e.id,(e.need?'↺ ':'')+e.who)).join(''),'↺ = callback to an earlier choice')}
-    ${sec('ENCOUNTERS · MIDPOINT',ENCOUNTERS.filter(e=>e.when==='mid').map(e=>B('enc:'+e.id,(e.need?'↺ ':'')+e.who)).join(''))}
-    ${sec('SHIP LOG',Object.keys(ARRIVE_LOG).map(k=>B('arr:'+k,'Arrive · '+SYSTEMS[k].type)).join('')+B('exit:win','Exit · terraformed')+B('exit:lose','Exit · world lost'))}
-    ${sec('RUN-TYPE ANOMALIES',Object.keys(ANOMALIES).filter(k=>ANOMALIES[k].rt).map(k=>B('anom:'+k,ANOMALIES[k].name)).join(''),'These use the real anomaly panel, so their result does apply.')}
-    ${sec('CINEMATICS · FULL SCREEN',CINE_LAUNCH.map(([m,l])=>B('lc:'+m,l)).join('')+B('lcall','▶ Play all'),'Tap a cinematic to skip it.')}
-    ${sec('CINEMATICS · IN A RUN',cineRun().map(([k,l],i)=>B('rc:'+i,l)).join('')+B('rcall','▶ Play all'),'Open this from the pause menu during a run. The run is frozen while they play.')}
-    ${sec('MECHANICS',B('trace','Gate Trace (this constellation)')+B('starline','Starline (needs a run in progress)')+B('legend','Legend milestone pick'))}
-    ${sec('TRAITS (saves)',B('tr:0','All 0')+B('tr:3','All 3')+B('tr:6','All 6')+B('tr:10','All 10'),'Now: <span id="stTr">'+tr+'</span>')}
-  </div>`;
-  document.body.append(o);
-  o.addEventListener('click',async e=>{const b=e.target.closest('[data-st]');if(!b)return;sfx.tick();const [k,v]=b.dataset.st.split(':');
-    if(k==='close'){o.remove();return;}
-    if(k==='open'){await talkScene({warden:true,erase:true,mode:'erase',who:'THE WARDEN',lines:WARDEN_OPEN,sandbox:true});return;}
-    if(k==='ending'){await playEnding(true);return;}
-    if(k==='gate'){const c=CONSTELLATIONS[+v];await wardenGateScene(c.name,(S.gal&&S.gal.num)||1,null,true);return;}
-    if(k==='react'){const c=(S.gal&&S.gal.cons&&S.gal.cons.name)||'Crux',line=v==='lost'?'You left Mirach as dust. I am grateful.':v==='lore'?WARDEN_LORE[0]:'They tell stories of you now. Stories are only names that refuse to die.';await wardenGateScene(c,1,line,true);return;}
-    if(k==='enc'){const x=ENCOUNTERS.find(q=>q.id===v);await talkScene({who:x.who.toUpperCase(),lines:x.lines,choices:x.ch,ws:x.ws,sandbox:true});return;}
-    if(k==='arr'){toast(`<b>SHIP LOG · TEST STAR</b><br>${pickLine(ARRIVE_LOG[v])}`,'#7ff3ff');return;}
-    if(k==='exit'){toast(`<b>SHIP LOG</b><br>${pickLine(v==='win'?EXIT_WIN:EXIT_LOSE,'Test World')}`,v==='win'?'#bdf7dc':'#ff8a95');return;}
-    if(k==='anom'){if(!S.gal){toast('Start a game first.','#ffb547');return;}o.remove();closePauseForTest();S.gal.pendingAnom={k:v,star:S.gal.at};openAnomaly();return;}
-    if(k==='trace'){const c=S.gal&&S.gal.cons?(CONSTELLATIONS[S.gal.ci]||CONSTELLATIONS.find(q=>q.name===S.gal.cons.name)):CONSTELLATIONS[0];const r=await gateTrace(c);toast(`Trace test: ${r.hit}/${r.total} lines, ${r.miss} misses. Not saved.`,'#7ff3ff');return;}
-    if(k==='starline'){if(scene!=='game'||!G.running){toast('Open this from the pause menu during a run.','#ffb547');return;}o.remove();closePauseForTest();setTimeout(()=>{if(B.busy||SL)return;B.busy=true;starline(7).then(()=>{B.busy=false;});},250);return;}
-    if(k==='lc'||k==='lcall'){const list=k==='lc'?CINE_LAUNCH.filter(x=>x[0]===v):CINE_LAUNCH,key=(S.gal&&S.gal.stars[S.gal.at]&&S.gal.stars[S.gal.at].key)||'asteroid';
-      for(const[m]of list)await launchCine(m,key,m==='arrive'?((S.gal&&S.gal.cons&&S.gal.cons.name)||'Crux'):'Test run');return;}
-    if(k==='rc'||k==='rcall'){if(scene!=='game'||!G.running||G.ending){toast('Open this from the pause menu during a run.','#ffb547');return;}
-      o.remove();closePauseForTest();const all=cineRun(),list=k==='rc'?[all[+v]]:all;
-      for(const c of list){while(CINE||SL)await sleep(150);if(scene!=='game'||!G.running)break;await sleep(250);c[2]();await sleep(300);while(CINE||SL)await sleep(150);}
-      return;}
-    if(k==='legend'){const prev=STORY_SANDBOX;STORY_SANDBOX=true;const a=await pickAttr();STORY_SANDBOX=prev;toast(`Picked ${a?ATTRS[a].n:'nothing'}. Not saved.`,'#ffd84a');return;}
-    if(k==='tr'){S.attr={nerve:+v,rapport:+v,lore:+v};persist();o.querySelector('#stTr').textContent=`Nerve ${v} · Rapport ${v} · Lore ${v}`;return;}
-  });}
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><div><b style="font-family:Silkscreen,monospace;color:#ffd84a;letter-spacing:.08em">DEBUG</b><div style="color:var(--dim);font-size:12px">${where} · ${BUILD}</div></div>${B('close','Close')}</div>
+    <div style="display:flex;gap:4px;border-bottom:1px solid var(--bezel);margin-bottom:12px">${tabs}</div>
+    ${DBG_TAB==='tools'?'':'<p style="color:var(--dim);font-size:12px;margin:0 0 10px">Sandbox: choices show their result, but nothing is paid, saved or marked as seen.</p>'}
+    ${body}</div>`;
+  o.hidden=false;}
+function closeDebug(){const o=$('#dbgMenu');if(o)o.hidden=true;}
+const openStoryTests=()=>openDebug('story');
+async function dbgClick(e){const b=e.target.closest('[data-st]');if(!b)return;sfx.tick();const [k,v]=b.dataset.st.split(':');
+  const onMap=scene==='map'||scene==='station'||scene==='hangar',inRun=scene==='game'&&G.running&&!G.ending;
+  if(k==='close'){closeDebug();return;}
+  if(k==='tab'){openDebug(v);return;}
+  if(k==='cr'||k==='al'||k==='data'){ensureStation();if(k==='cr')S.bucks+=500;else if(k==='al')S.station.alloy+=10;else S.data=(S.data||0)+50;persist();sfx.coin();
+    const w=wallet();['#mapBucks','#stBucks','#hgBucks'].forEach(id=>{const el=$(id);if(el)el.innerHTML=w;});
+    if(scene==='station')renderStation();else if(scene==='hangar')renderHangar();else if(scene==='map')updateMapActions();
+    const t=b.textContent;b.textContent='Added';setTimeout(()=>b.textContent=t,700);return;}
+  if(k==='dif'){AUD.dif=+v;saveAudio();renderSound();openDebug();return;}
+  if(k==='od'){if(IL||TF||TR)return;
+    closeDebug();show('#sound',false);IL_WAS=paused;paused=true;$('#brstRes').hidden=true;$('#brstPick').hidden=true;show('#burst',true);startBurst(v);IL.test=true;return;}
+  if(k==='trun'||k==='tf'){if(TF||TR)return;if(!onMap){toast('Open Debug from the map or the ship for this one.','#ffb547');return;}
+    closeDebug();show('#sound',false);if(k==='trun')launchTerraRun(+v);else openTerra({id:-1,name:'Test World',threat:+v,clears:1,terra:false},true);return;}
+  if(k==='open'){await talkScene({warden:true,erase:true,mode:'erase',who:'THE WARDEN',lines:WARDEN_OPEN,sandbox:true});return;}
+  if(k==='ending'){await playEnding(true);return;}
+  if(k==='gate'){const c=CONSTELLATIONS[+v];await wardenGateScene(c.name,(S.gal&&S.gal.num)||1,null,true);return;}
+  if(k==='react'){const c=(S.gal&&S.gal.cons&&S.gal.cons.name)||'Crux',line=v==='lost'?'You left Mirach as dust. I am grateful.':v==='lore'?WARDEN_LORE[0]:'They tell stories of you now. Stories are only names that refuse to die.';await wardenGateScene(c,1,line,true);return;}
+  if(k==='enc'){const x=ENCOUNTERS.find(q=>q.id===v);await talkScene({who:x.who.toUpperCase(),lines:x.lines,choices:x.ch,ws:x.ws,sandbox:true});return;}
+  if(k==='arr'){toast(`<b>SHIP LOG · TEST STAR</b><br>${pickLine(ARRIVE_LOG[v])}`,'#7ff3ff');return;}
+  if(k==='exit'){toast(`<b>SHIP LOG</b><br>${pickLine(v==='win'?EXIT_WIN:EXIT_LOSE,'Test World')}`,v==='win'?'#bdf7dc':'#ff8a95');return;}
+  if(k==='anom'){if(!S.gal||scene!=='map'){toast('Open Debug from the map for anomalies.','#ffb547');return;}closeDebug();closePauseForTest();S.gal.pendingAnom={k:v,star:S.gal.at};openAnomaly();return;}
+  if(k==='trace'){const c=S.gal&&S.gal.cons?(CONSTELLATIONS[S.gal.ci]||CONSTELLATIONS.find(q=>q.name===S.gal.cons.name)):CONSTELLATIONS[0];const r=await gateTrace(c);toast(`Trace test: ${r.hit}/${r.total} lines, ${r.miss} misses. Not saved.`,'#7ff3ff');return;}
+  if(k==='starline'){if(!inRun){toast('Open Debug from the pause menu during a run.','#ffb547');return;}closeDebug();closePauseForTest();setTimeout(()=>{if(B.busy||SL)return;B.busy=true;starline(7).then(()=>{B.busy=false;});},250);return;}
+  if(k==='legend'){const prev=STORY_SANDBOX;STORY_SANDBOX=true;const a=await pickAttr();STORY_SANDBOX=prev;toast(`Picked ${a?ATTRS[a].n:'nothing'}. Not saved.`,'#ffd84a');return;}
+  if(k==='tr'){S.attr={nerve:+v,rapport:+v,lore:+v};persist();openDebug();return;}
+  if(k==='lc'||k==='lcall'){const list=k==='lc'?CINE_LAUNCH.filter(x=>x[0]===v):CINE_LAUNCH,key=(S.gal&&S.gal.stars[S.gal.at]&&S.gal.stars[S.gal.at].key)||'asteroid';
+    for(const[m]of list)await launchCine(m,key,m==='arrive'?((S.gal&&S.gal.cons&&S.gal.cons.name)||'Crux'):'Test run');return;}
+  if(k==='rc'||k==='rcall'){if(!inRun){toast('Open Debug from the pause menu during a run.','#ffb547');return;}
+    closeDebug();closePauseForTest();const all=cineRun(),list=k==='rc'?[all[+v]]:all;
+    for(const c of list){while(CINE||SL)await sleep(150);if(scene!=='game'||!G.running)break;await sleep(250);c[2]();await sleep(300);while(CINE||SL)await sleep(150);}
+    return;}
+}
 const CINE_LAUNCH=[['trade','Launch · Trade'],['attack','Launch · Attack'],['survey','Launch · Survey'],['terra','Launch · Terraform'],['gate','Exodus Gate jump'],['arrive','New constellation']];
 const cinePerk=k=>()=>{const p=PERKS.find(x=>x.k===k);if(p)startCine('perk',{p,tier:3,vt:3,chain:5},1.15);};
 const cineStrike=ok=>()=>{const d=STRIKES[SYS&&SYS.pursuer]||STRIKES.empire,s={...d,c:8,t:6,dur:6,klax:1};if(ok===null)startCine('strikeIn',{s},1.5);else startCine('strikeOut',ok?{s,ok:true}:{s,ok:false,dmg:0,gapLoss:0},ok?1:1.1);};
@@ -6809,7 +6834,7 @@ function drawDangerHUD(c,CW,CH,t){
 }
 
 /* ================= FLIGHT REPORT (dev) ================= */
-const BUILD='v160.2-starless';
+const BUILD='v160.3-starless';
 // brand: every visible name comes from GAME_NAME (title tags in the head are the only other copy)
 document.title=GAME_NAME;document.querySelectorAll('[data-gn]').forEach(e=>e.textContent=GAME_NAME);{const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=GAME_NAME;}
 function newReport(){return{spawn:{asteroid:0,enemy:0,planet:0,well:0,gunship:0,attack:0,pod:0},
@@ -7361,33 +7386,20 @@ $('#gPrev').onclick=()=>guideGo(gIdx-1);$('#gNext').onclick=()=>guideGo(gIdx+1);
 $('#debrief').addEventListener('click',e=>{if(!e.target.closest('button'))DB.skip=true;});
 $('#pauseBtn').onclick=()=>setPaused(true);
 $('#resumeBtn').onclick=()=>setPaused(false);
-$('#dbgStory').onclick=()=>{sfx.tick();openStoryTests();};
+$('#optDebug').onclick=()=>{sfx.tick();openDebug();};$('#pauseDebug').onclick=()=>{sfx.tick();openDebug();};
 $('#abandonBtn').onclick=()=>{if(TR){exitTrain(false);return;}paused=false;show('#pause',false);G.ending='abandon';systemFailed('abandon');};
 $('#muteBtn2').onclick=openSound;
 $('#rpClose').onclick=()=>show('#report',false);
-$('#dbgSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ensureStation();
-  if(b.dataset.k==='cr')S.bucks+=500;else S.station.alloy+=10;persist();sfx.coin();
-  const w=wallet();['#mapBucks','#stBucks','#hgBucks'].forEach(id=>{const el=$(id);if(el)el.innerHTML=w;});
-  if(scene==='station')renderStation();else if(scene==='hangar')renderHangar();else if(scene==='map')updateMapActions();
-  if(scene==='splash')renderSplash();
-  const t=b.textContent;b.textContent='Added';setTimeout(()=>b.textContent=t,700);});
-/* Debug: Overdrive test. Plays the mini-game with nothing paid out or changed. */
-$('#dbgOd').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||IL||TF||TR)return;
-  show('#sound',false);IL_WAS=paused;paused=true;$('#brstRes').hidden=true;$('#brstPick').hidden=true;show('#burst',true);startBurst(b.dataset.m);IL.test=true;});
+
 /* Debug: Terraform test with a dummy world. Nothing is saved or paid out. */
 async function launchTerraRun(threat){
   ensureGalaxy();ensureStation();audio();CHOICE={key:'asteroid',name:'Test World',threat,hold:false,test:true,starId:S.gal?S.gal.at:0};TERRA_PENDING=true;
   sfx.launch();SP.shipX=0;SP.launching=true;SP.warpTarget=1;only();await sleep(850);startRun();SP.warpTarget=0;SP.launching=false;}
-$('#dbgTRun').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||TF||TR)return;
-  if(!(scene==='map'||scene==='station'||scene==='hangar')){toast('<b>Terraform run</b><span>Open it from the map or the ship.</span>','#ff8a95');return;}
-  show('#sound',false);launchTerraRun(+b.dataset.t);});
-$('#dbgTf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||TF||TR)return;
-  if(!(scene==='map'||scene==='station'||scene==='hangar')){toast('<b>Terraform test</b><span>Open it from the map or the ship.</span>','#ff8a95');return;}
-  show('#sound',false);openTerra({id:-1,name:'Test World',threat:+b.dataset.t,clears:1,terra:false},true);});
+
+
 $('#soundDone').onclick=()=>show('#sound',false);$('#sound').addEventListener('click',e=>{if(e.target.id==='sound')show('#sound',false);});
 $('#togMusic').onclick=()=>{AUD.music=!AUD.music;if(!AUD.music)musicStop();saveAudio();applyAudio();renderSound();};
 document.querySelectorAll('#cdSeg button').forEach(b=>b.onclick=()=>{AUD.cd=+b.dataset.v;saveAudio();renderSound();sfx.tick();});
-document.querySelectorAll('#difSeg button').forEach(b=>b.onclick=()=>{AUD.dif=+b.dataset.d;saveAudio();renderSound();sfx.tick();});
 $('#togShake').onclick=()=>{AUD.shake=AUD.shake===false;saveAudio();renderSound();sfx.tick();if(AUD.shake!==false)boardShake(5,true);};
 $('#togTips').onclick=()=>{AUD.tips=AUD.tips===false;saveAudio();renderSound();sfx.tick();};
 $('#optTips').onclick=()=>{resetTips();};
