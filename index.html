@@ -2922,6 +2922,8 @@ function openStoryTests(){
     ${sec('ENCOUNTERS · MIDPOINT',ENCOUNTERS.filter(e=>e.when==='mid').map(e=>B('enc:'+e.id,(e.need?'↺ ':'')+e.who)).join(''))}
     ${sec('SHIP LOG',Object.keys(ARRIVE_LOG).map(k=>B('arr:'+k,'Arrive · '+SYSTEMS[k].type)).join('')+B('exit:win','Exit · terraformed')+B('exit:lose','Exit · world lost'))}
     ${sec('RUN-TYPE ANOMALIES',Object.keys(ANOMALIES).filter(k=>ANOMALIES[k].rt).map(k=>B('anom:'+k,ANOMALIES[k].name)).join(''),'These use the real anomaly panel, so their result does apply.')}
+    ${sec('CINEMATICS · FULL SCREEN',CINE_LAUNCH.map(([m,l])=>B('lc:'+m,l)).join('')+B('lcall','▶ Play all'),'Tap a cinematic to skip it.')}
+    ${sec('CINEMATICS · IN A RUN',cineRun().map(([k,l],i)=>B('rc:'+i,l)).join('')+B('rcall','▶ Play all'),'Open this from the pause menu during a run. The run is frozen while they play.')}
     ${sec('MECHANICS',B('trace','Gate Trace (this constellation)')+B('starline','Starline (needs a run in progress)')+B('legend','Legend milestone pick'))}
     ${sec('TRAITS (saves)',B('tr:0','All 0')+B('tr:3','All 3')+B('tr:6','All 6')+B('tr:10','All 10'),'Now: <span id="stTr">'+tr+'</span>')}
   </div>`;
@@ -2938,9 +2940,26 @@ function openStoryTests(){
     if(k==='anom'){if(!S.gal){toast('Start a game first.','#ffb547');return;}o.remove();closePauseForTest();S.gal.pendingAnom={k:v,star:S.gal.at};openAnomaly();return;}
     if(k==='trace'){const c=S.gal&&S.gal.cons?(CONSTELLATIONS[S.gal.ci]||CONSTELLATIONS.find(q=>q.name===S.gal.cons.name)):CONSTELLATIONS[0];const r=await gateTrace(c);toast(`Trace test: ${r.hit}/${r.total} lines, ${r.miss} misses. Not saved.`,'#7ff3ff');return;}
     if(k==='starline'){if(scene!=='game'||!G.running){toast('Open this from the pause menu during a run.','#ffb547');return;}o.remove();closePauseForTest();setTimeout(()=>{if(B.busy||SL)return;B.busy=true;starline(7).then(()=>{B.busy=false;});},250);return;}
+    if(k==='lc'||k==='lcall'){const list=k==='lc'?CINE_LAUNCH.filter(x=>x[0]===v):CINE_LAUNCH,key=(S.gal&&S.gal.stars[S.gal.at]&&S.gal.stars[S.gal.at].key)||'asteroid';
+      for(const[m]of list)await launchCine(m,key,m==='arrive'?((S.gal&&S.gal.cons&&S.gal.cons.name)||'Crux'):'Test run');return;}
+    if(k==='rc'||k==='rcall'){if(scene!=='game'||!G.running||G.ending){toast('Open this from the pause menu during a run.','#ffb547');return;}
+      o.remove();closePauseForTest();const all=cineRun(),list=k==='rc'?[all[+v]]:all;
+      for(const c of list){while(CINE||SL)await sleep(150);if(scene!=='game'||!G.running)break;await sleep(250);c[2]();await sleep(300);while(CINE||SL)await sleep(150);}
+      return;}
     if(k==='legend'){const prev=STORY_SANDBOX;STORY_SANDBOX=true;const a=await pickAttr();STORY_SANDBOX=prev;toast(`Picked ${a?ATTRS[a].n:'nothing'}. Not saved.`,'#ffd84a');return;}
     if(k==='tr'){S.attr={nerve:+v,rapport:+v,lore:+v};persist();o.querySelector('#stTr').textContent=`Nerve ${v} · Rapport ${v} · Lore ${v}`;return;}
   });}
+const CINE_LAUNCH=[['trade','Launch · Trade'],['attack','Launch · Attack'],['survey','Launch · Survey'],['terra','Launch · Terraform'],['gate','Exodus Gate jump'],['arrive','New constellation']];
+const cinePerk=k=>()=>{const p=PERKS.find(x=>x.k===k);if(p)startCine('perk',{p,tier:3,vt:3,chain:5},1.15);};
+const cineStrike=ok=>()=>{const d=STRIKES[SYS&&SYS.pursuer]||STRIKES.empire,s={...d,c:8,t:6,dur:6,klax:1};if(ok===null)startCine('strikeIn',{s},1.5);else startCine('strikeOut',ok?{s,ok:true}:{s,ok:false,dmg:0,gapLoss:0},ok?1:1.1);};
+const cineRun=()=>[
+  ['strikeIn','Pursuer attack',cineStrike(null)],['strikeOk','Attack repelled',cineStrike(true)],['strikeHit','Attack lands',cineStrike(false)],
+  ['afterburn','Overdrive · Afterburn',()=>startCine('afterburn',{n:'AFTERBURN'},1.7)],['mend','Overdrive · Repair',()=>startCine('mend',{n:'HULL RESTORED'},1.7)],
+  ['counterfire','Overdrive · Counterfire',()=>startCine('counterfire',{n:'PURSUER DRIVEN BACK'},1.7)],['fuel','Overdrive · Refuel',()=>startCine('fuel',{n:'TANKS TOPPED'},1.7)],
+  ['slots','Overdrive · Power Slots',()=>startCine('slots',{n:'POWER SLOTS',gains:[[0,4],[1,3],[2,5],[3,2]]},1.7)],['boardclear','Board clear',()=>startCine('boardclear',{},1.9)],
+  ...PERKS.map(p=>['perk:'+p.k,'Chain · '+p.name,cinePerk(p.k)]),
+  ['starline','Starline',()=>{if(!B.busy&&!SL){B.busy=true;starline(7).then(()=>{B.busy=false;});}}],
+  ['exodus','Exodus escape',()=>startCine('exodus',{c:'#5ef0d0'},4.8)]];
 function closePauseForTest(){const so=$('#sound');if(so)so.classList.add('off');const p=$('#pause');if(p)p.classList.add('off');if(scene==='game')setPaused(false);}
 
 async function flareBurn(){
@@ -6790,7 +6809,7 @@ function drawDangerHUD(c,CW,CH,t){
 }
 
 /* ================= FLIGHT REPORT (dev) ================= */
-const BUILD='v160.1-starless';
+const BUILD='v160.2-starless';
 // brand: every visible name comes from GAME_NAME (title tags in the head are the only other copy)
 document.title=GAME_NAME;document.querySelectorAll('[data-gn]').forEach(e=>e.textContent=GAME_NAME);{const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=GAME_NAME;}
 function newReport(){return{spawn:{asteroid:0,enemy:0,planet:0,well:0,gunship:0,attack:0,pod:0},
