@@ -911,6 +911,8 @@ i.od-g{font-style:normal;width:30px;text-align:center;flex:none;font-size:20px;l
     </div>
     <div class="hg-body scroll">
       <div class="hpane" data-p="quarters">
+        <div class="hg-label">Pilot traits</div>
+        <div id="traitRow" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px"></div>
         <label class="hg-label" for="callIn">Captain call sign</label>
         <div class="callrow"><input id="callIn" type="text" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"><span class="callhint">Up to 12 letters</span></div>
         <label class="hg-label" for="shipIn">Ship name</label>
@@ -2918,6 +2920,7 @@ function pickAttr(){return new Promise(res=>{const el=document.createElement('di
   Object.entries(ATTRS).forEach(([k,A])=>{const b=document.createElement('button');b.className='btn ghost';b.style.cssText='display:flex;justify-content:space-between;align-items:center;text-align:left;padding:10px 12px;font-family:Oxanium,sans-serif;text-transform:none;letter-spacing:0';
     b.innerHTML=`<span><b style="color:${A.c}">${A.n}</b><br><small style="color:var(--dim)">${A.d}</small></span><b>${attrOf(k)} → ${Math.min(ATTR_MAX,attrOf(k)+1)}</b>`;
     b.disabled=attrOf(k)>=ATTR_MAX;b.onclick=()=>{sfx.buy();el.remove();res(k);};L.append(b);});});}
+function traitChips(){return Object.entries(ATTRS).map(([k,A])=>{const v=attrOf(k);return `<div style="border:1px solid ${A.c}55;border-radius:8px;padding:7px 6px;text-align:center;background:rgba(20,30,52,.6)" title="${A.d}"><div style="font-family:Silkscreen,monospace;font-size:10px;letter-spacing:.06em;color:${A.c}">${A.n.toUpperCase()}</div><div style="font-size:20px;font-weight:700;line-height:1.2">${v}<small style="font-size:11px;color:var(--dim);font-weight:400">/${ATTR_MAX}</small></div><div style="height:3px;border-radius:2px;background:#1a2238;margin-top:4px"><div style="height:100%;width:${v/ATTR_MAX*100}%;background:${A.c};border-radius:2px"></div></div></div>`;}).join('');}
 function attrHTML(){return `<div class="hg-label">Pilot traits</div>`+Object.entries(ATTRS).map(([k,A])=>`<div class="rec"><span style="color:${A.c}">${A.n}<br><small style="color:var(--dim)">${A.d}</small></span><b>${attrOf(k)}/${ATTR_MAX}</b></div>`).join('');}
 
 
@@ -4160,11 +4163,16 @@ function releaseDrone(cell){
   const aim=droneAim(cell),P=PAYLOADS[k];G.drone=null;G.droneT=ST.droneT;
   fireDrone(aim.cells,k==='line'?'LINE CLEAR':'BOMB',P.col);
 }
+function droneLevelTable(L){
+  const row=(lv)=>`<tr style="${lv===L?'color:#e8f4ff;background:rgba(199,146,255,.12)':'color:var(--dim)'}"><td style="padding:5px 6px;font-family:Silkscreen,monospace;font-size:11px;color:${lv===L?'#c792ff':'inherit'}">L${lv}${lv===L?' ●':''}</td><td style="padding:5px 6px">every ${DRONE_T[lv]}s</td><td style="padding:5px 6px">${['','1 line','2 lines','3 lines'][lv]}</td><td style="padding:5px 6px">${['','3×3','3×3 + ring','5×5'][lv]}</td><td style="padding:5px 6px">${['','3 tiles','6 tiles','all'][lv]}</td><td style="padding:5px 6px">${PATCH[lv]?'+'+PATCH[lv]:'—'}</td></tr>`;
+  return `<div class="hg-label" style="margin-top:12px">What each level adds</div>
+    <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:left"><thead><tr style="color:#7ff3ff;font-family:Silkscreen,monospace;font-size:10px"><th style="padding:4px 6px">LV</th><th style="padding:4px 6px">Drop</th><th style="padding:4px 6px">Line</th><th style="padding:4px 6px">Bomb</th><th style="padding:4px 6px">Seeker repairs</th><th style="padding:4px 6px">Hull seal</th></tr></thead><tbody>${[1,2,3].map(row).join('')}</tbody></table>
+    <p class="hg-note">Each level drops drones more often and widens every payload: more lines cleared, bigger blasts, more tiles repaired, and from level 2 a one-time hull seal. Payloads work on tiles, so they are set by level and do not scale with difficulty.</p>`;}
 function renderDrones(){
   const L=rl('drone'),cur=payload();
   $('#dronesBody').innerHTML=`<p class="hg-note" style="margin-top:0">Pick the payload your drones carry. Every drone that drops onto the board uses it. Line clearers and bombs clear tiles like a match: they charge your systems and wipe out any hazards they hit.</p>`+
     Object.entries(PAYLOADS).map(([k,P])=>`<button class="sec-opt${k===cur?' sel':''}" data-pay="${k}" style="--oc:${P.col}"><span class="so-i"><canvas class="pix pay-ic" data-k="${k}" width="40" height="40"></canvas></span><b>${P.name}</b><em>${k===cur?'EQUIPPED':'EQUIP'}</em><span class="so-d">${L?`L${L}: ${P.eff(L)}. `:''}${P.how}.${L&&L<3?` <i style="color:var(--dim);font-style:normal">Next level: ${P.eff(L+1)}.</i>`:''}</span></button>`).join('')+
-    (L?'':`<p class="hg-note">Build the Drone bay to launch drones.</p>`);
+    (L?'':`<p class="hg-note">Build the Drone bay to launch drones.</p>`)+droneLevelTable(L);
   $('#dronesBody').querySelectorAll('canvas[data-k]').forEach(cv=>drawPayloadIcon(cv,cv.dataset.k,0));
   $('#dronesBody').querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>{S.dronePay=b.dataset.pay;persist();sfx.buy();H.flash=1;renderDrones();});
 }
@@ -4664,11 +4672,11 @@ function openView(){if(IL||!G.running||G.ending||CINE||perkOpen||scene!=='game')
 function closeBurst(){const tb=$('#ilTach');if(tb)tb.hidden=true;show('#burst',false);$('#burst').classList.remove('il');const fin=IL&&IL.fin&&!IL.test?IL.fin:null;IL=null;paused=IL_WAS;
   if(fin&&G.running&&!G.ending&&scene==='game')setTimeout(()=>{if(G.running&&!G.ending&&!CINE)startCine({AFTERBURN:'afterburn','HULL RESTORED':'mend','PURSUER DRIVEN BACK':'counterfire','TANKS TOPPED':'fuel','POWER SLOTS':'slots'}[fin.n]||'boardclear',fin,1.7);},180);}
 function ilFinSet(s){if(s.mode==='view'||s.test)return;const hw=s.hw||0,ho=s.ho||0;
-  if(s.mode==='burn'){const b=s.bn;s.fin={t:`${b.passed} GATES`,n:'AFTERBURN',s:`+${+(b.passed*.1*(1+.15*core('burn'))).toFixed(1)} AU`,c:'#ff9640',calm:false};}
+  if(s.mode==='burn'){const b=s.bn;s.fin={t:`${b.passed} GATES`,n:'AFTERBURN',s:`+${+(Math.min(40,b.passed)*.1*(1+.15*core('burn'))*diffMul()).toFixed(1)} AU`,c:'#ff9640',calm:false};}
   else if(s.mode==='pipe')s.fin={t:`${s.pp.n} FUEL CELLS`,n:'TANKS TOPPED',s:`+${pipeFuel(s.pp)} FUEL`,c:'#ffd84a',calm:true};
   else if(s.mode==='repair')s.fin={t:`${s.stk.n} LAYERS WELDED`,n:'HULL RESTORED',s:`+${stkRep(s.stk.n,s.stk.pf)} HULL`,c:'#5ef0d0',calm:true};
   else if(s.mode==='storm'){const on=s.sm.reels.filter(r=>r.on),tot=on.reduce((a,r)=>a+r.v,0);s.fin={t:`${on.length} LINE${on.length>1?'S':''}`,n:'POWER SLOTS',s:`+${tot} CHARGE`,c:'#ffd84a',calm:true,gains:on.map(r=>[r.m,r.v*((on.length>=2&&on.every(q=>q.v===on[0].v))?2:1)])};}
-  else if(s.mode==='counter')s.fin={t:`${hw+ho} HITS`,n:'PURSUER DRIVEN BACK',s:`+${Math.round(hw*2+ho*4)} GAP`,c:'#ff8a95',calm:true};}
+  else if(s.mode==='counter')s.fin={t:`${hw+ho} HITS`,n:'PURSUER DRIVEN BACK',s:`+${Math.round((hw*2+ho*4)*diffMul())} GAP`,c:'#ff8a95',calm:true};}
 const SLOW_FUEL=()=>Math.max(2,8-(relicHas('reserve')?4:0));
 function ilTachUi(){const b=$('#ilTach'),s=IL;if(!s)return;const on=s&&!s.pick&&!s.end&&s.mode!=='view'&&s.mode!=='storm'&&!$('#ilCv').hidden;b.hidden=!on;if(!on)return;const c=SLOW_FUEL(),can=s.test||(G&&G.running&&G.fuel>c+4),tx=s.tach>0?`Slowed ${Math.ceil(s.tach)}s`:can?(s.test?'Slow time':`Slow time \u00b7 \u2212${c} fuel`):'Fuel too low';if(b.textContent!==tx)b.textContent=tx;b.disabled=s.tach>0||!can;}
 function ilTachUse(){const s=IL;if(!s||s.pick||s.end||s.tach>0)return;const c=SLOW_FUEL();if(!s.test){if(!(G&&G.running&&G.fuel>c+4))return;G.fuel-=c;G.R&&G.R.fuel&&(G.R.fuel.wells+=c);pulseFuel();}s.tach=5.5;tone(220,.5,'sine',.12,-80);tone(330,.4,'triangle',.07,0,.1);ilTachUi();}
@@ -4694,7 +4702,7 @@ function ilHit(x,y){const s=IL;if(s.mode==='repair')return stkTap(x,y);if(s.mode
   s.fx.push({x:gx,y:best.y,t:0,txt:s.over?'+2':'+1',boom:true});s.flash=.18;}
 function ilEnd(){if(!IL||IL.end)return;IL.end=true;setTimeout(ilResult,350);}
 function ilResult(){const s=IL;if(!s)return;ilFinSet(s);if(s.mode==='repair')return ilRepairResult();if(s.mode==='pipe')return ilPipeResult();if(s.mode==='storm')return ilStormResult();if(s.mode==='burn')return ilBurnResult();if(s.mode==='rail')return ilRailResult();const tst=!!s.test;const hw=s.hw,ho=s.ho,lines=[];
-  if(s.mode==='counter'){const gap=Math.round(hw*2+ho*4);if(!tst)G.gap=Math.min(100,G.gap+gap);lines.push(['Pursuer pushed back',`+${gap}`]);}
+  if(s.mode==='counter'){const gap=Math.round((hw*2+ho*4)*diffMul());if(!tst)G.gap=Math.min(100,G.gap+gap);lines.push(['Pursuer pushed back',`+${gap}`]);}
   else{const cr=Math.round((hw+ho*2)*(1+G.T*.25)),fu=Math.round(hw*.5+ho*1.5);if(!tst){if(cr)addBucks(cr);if(fu){G.fuel=Math.min(ST.tank,G.fuel+fu);pulseFuel();}}lines.push(['Credits',`+${cr}`],['Fuel',`+${fu}`]);}
   if(!tst){G.od=0;odSync();}
   $('#ilCv').hidden=true;$('#brstRes').hidden=false;$('#brstT').textContent=(s.mode==='counter'?'COUNTERFIRE':'GUNNERY')+(tst?' · TEST':'');
@@ -4702,7 +4710,7 @@ function ilResult(){const s=IL;if(!s)return;ilFinSet(s);if(s.mode==='repair')ret
   sfx.win();}
 function stkInit(){const s=IL,W=s.W,H=s.H,fw=Math.min(W-70,280),fx=(W-fw)/2,bh=Math.min(26,Math.floor(H*.5/14)),by=Math.round(H*.72);
   const w0=Math.round(fw*.55);s.stk={fw,fx,bh,by,layers:[{x:fx+(fw-w0)/2,w:w0,weld:0}],n:0,pf:0,ph:0,w:w0,x:fx,over:false,fail:false,dead:[],bank:null,sp:[]};}
-const stkRep=(n,pf)=>Math.round((n*4+pf*2)*(1+.12*core('repair'))),STK_MAX=18;
+const stkRep=(n,pf)=>Math.round((n*4+pf*2)*(1+.12*core('repair'))*diffMul()),STK_MAX=18;
 function stkStep(dt){const s=IL,k=s.stk;if(!k)return;
   if(!s.end){k.ph+=dt*(.85+.11*k.n);const m=k.ph%2,u=m<1?m:2-m;k.x=k.fx+(k.fw-k.w)*u;}
   for(const d of k.dead){d.vy=(d.vy||0)+dt*500;d.y+=d.vy*dt;}k.dead=k.dead.filter(d=>d.y<s.H+40);
@@ -4757,7 +4765,7 @@ function gunDraw(c,s,t){if(!s.gn)return;
     c.fillStyle='#0b1020';c.beginPath();c.arc(P.bx-P.dx*6,P.by-P.dy*6,17,0,6.28);c.fill();c.strokeStyle='#27406b';c.lineWidth=2;c.stroke();c.lineCap='butt';
     if(g.f>0){const a=g.f/.09,R=14+18*a;c.globalAlpha=a;c.fillStyle='#fff3bf';c.beginPath();c.arc(tx,ty,R*.55,0,6.28);c.fill();c.strokeStyle='#ffb547';c.lineWidth=3;for(let i=0;i<8;i++){const an=i*.785+t*9;c.beginPath();c.moveTo(tx+Math.cos(an)*R*.4,ty+Math.sin(an)*R*.4);c.lineTo(tx+Math.cos(an)*R*1.2,ty+Math.sin(an)*R*1.2);c.stroke();}c.globalAlpha=1;}}}
 /* ---- Fuel snake: steer a fuel line round the tank, eating cells. Tap left/right to turn. */
-const PDX=[0,1,0,-1],PDY=[-1,0,1,0],pipeFuel=p=>Math.min(48+8*core('pipe'),Math.round(p.n*4*(1+.15*core('pipe'))));
+const PDX=[0,1,0,-1],PDY=[-1,0,1,0],pipeFuel=p=>Math.round(Math.min(48+8*core('pipe'),p.n*4*(1+.15*core('pipe')))*diffMul());
 function pipeFree(p,x,y){return x>=0&&y>=0&&x<p.C&&y<p.R&&!p.body.some(b=>b[0]===x&&b[1]===y)&&!p.rocks.some(b=>b[0]===x&&b[1]===y)&&!(p.food&&p.food[0]===x&&p.food[1]===y)&&!(p.bonus&&p.bonus.x===x&&p.bonus.y===y);}
 function pipeSpot(p,far){for(let i=0;i<80;i++){const x=Math.floor(Math.random()*p.C),y=Math.floor(Math.random()*p.R),h=p.body[0];if(pipeFree(p,x,y)&&(!far||Math.abs(x-h[0])+Math.abs(y-h[1])>3))return[x,y];}return null;}
 function pipeInit(){const s=IL,W=s.W,H=s.H,C=11,cs=Math.min(Math.floor((W-30)/C),30),R=Math.max(8,Math.min(14,Math.floor((H-300)/cs))),gx=Math.round((W-C*cs)/2),gy=Math.round(H*.17),sy=Math.floor(R/2);
@@ -4839,7 +4847,7 @@ function stormDraw(c,s,t){const k=s.sm;if(!k)return;const W=s.W,H=s.H,cost=slotC
   if(s.end){c.fillStyle='rgba(4,7,16,.45)';c.fillRect(0,0,W,H);}}
 function ilStormResult(){const s=IL,k=s.sm,tst=!!s.test;const lines=[],on=k.reels.filter(r=>r.on);let tot=0;
   const jack=on.length>=2&&on.every(r=>r.v===on[0].v),mult=jack?2:1;
-  for(const r of on){let g=r.v*mult;if(!tst&&g>0){const was=G.meters[r.m];G.meters[r.m]=Math.min(ST.cap[r.m],G.meters[r.m]+g);g=Math.round(G.meters[r.m]-was);}tot+=g;lines.push([SLOT_NAMES[r.m][0]+SLOT_NAMES[r.m].slice(1).toLowerCase(),`+${g}`]);}
+  for(const r of on){let g=Math.round(r.v*mult*diffMul());if(!tst&&g>0){const was=G.meters[r.m];G.meters[r.m]=Math.min(ST.cap[r.m],G.meters[r.m]+g);g=Math.round(G.meters[r.m]-was);}tot+=g;lines.push([SLOT_NAMES[r.m][0]+SLOT_NAMES[r.m].slice(1).toLowerCase(),`+${g}`]);}
   if(!tst){G.od=0;odSync();if(tot>0)vpPop(`SYSTEMS +${tot}`,'#7ff3ff');}
   $('#ilCv').hidden=true;$('#brstRes').hidden=false;$('#brstT').textContent='POWER SLOTS'+(tst?' · TEST':'');
   $('#brstBody').innerHTML=`<p class="rl-h">${jack?'JACKPOT! Every line matched, so the payout doubled.':on.length+' line'+(on.length>1?'s':'')+' played.'}</p><div class="payout">${lines.map(l=>`<div><span>${l[0]}</span><b>${l[1]}</b></div>`).join('')}</div>`;sfx.win();}
@@ -4866,7 +4874,7 @@ function burnDraw(c,s,t){const b=s.bn;if(!b)return;const W=s.W,H=s.H,sp=b.sp||90
   c.textAlign='center';c.fillStyle='#ff9640';c.font='700 22px Oxanium, sans-serif';c.fillText(`+${(b.passed*.1).toFixed(1)} AU`,W/2,56);c.fillStyle='#7f8fb2';c.font='9px Silkscreen, monospace';
   c.fillText(b.started?`GATE ${b.passed} · SPEED ${Math.round(sp)} · NO LIMIT`:'TAP TO THRUST',W/2,72);
   if(b.dead&&!b.won){c.fillStyle='rgba(4,7,16,.35)';c.fillRect(0,0,W,H);}}
-function ilBurnResult(){const s=IL,b=s.bn,tst=!!s.test,au=+(Math.min(40,b.passed)*.1*(1+.15*core('burn'))).toFixed(1),gp=Math.round(b.passed*1.5);
+function ilBurnResult(){const s=IL,b=s.bn,tst=!!s.test,au=+(Math.min(40,b.passed)*.1*(1+.15*core('burn'))*diffMul()).toFixed(1),gp=Math.round(b.passed*1.5*diffMul());
   if(!tst){G.dist=Math.min(G.len-.2,G.dist+au);G.gap=Math.min(100,G.gap+gp);G.fx.push({k:'burst',t:0,d:1});G.od=0;odSync();if(au)vpPop(`AFTERBURN +${au} AU`,'#ff9640');}
   $('#ilCv').hidden=true;$('#brstRes').hidden=false;$('#brstT').textContent='AFTERBURN'+(tst?' · TEST':'');
   $('#brstBody').innerHTML=`<p class="rl-h">${b.passed} gate${b.passed===1?'':'s'} cleared${b.won?'. A perfect run.':b.passed?'. The burn ended in a crash.':'. We never got going.'}</p><div class="payout"><div><span>Distance</span><b>+${au} AU</b></div><div><span>Pursuer pushed back</span><b>+${gp}</b></div></div>`;sfx.win();}
@@ -5822,7 +5830,7 @@ const CORE_UP=[
  {k:'rail',g:'✹',n:'Rail loader',d:r=>`${r+1} miss${r?'es':''} allowed before the loader jams`}];
 const CORE_COST=[[3,60],[6,130],[10,240]];
 function renderCore(){const stn=ensureStation(),cap=rl('tach');
-  $('#coreBody').innerHTML=`<p class="hg-note" style="margin-top:0">Tune the core for each Overdrive mini-game. Your core level (${cap}) sets the highest rank.</p><div class="rl-list">`+CORE_UP.map(u=>{const r=core(u.k),nx=r<cap&&r<3,c=CORE_COST[r]||[0,0],ok=nx&&stn.alloy>=c[0]&&S.bucks>=c[1];
+  $('#coreBody').innerHTML=`<p class="hg-note" style="margin-top:0">Tune the core for each Overdrive mini-game. Your core level (${cap}) sets the highest rank. Payouts also grow with difficulty (now ×${diffMul().toFixed(2)}): distance, gap, fuel, hull and charge. The Rail loader fires tile rounds, so it stays fixed.</p><div class="rl-list">`+CORE_UP.map(u=>{const r=core(u.k),nx=r<cap&&r<3,c=CORE_COST[r]||[0,0],ok=nx&&stn.alloy>=c[0]&&S.bucks>=c[1];
     return`<div class="rl-row" style="--rc:#5ef0d0"><i class="od-g" title="${u.n}">${u.g}</i><div style="flex:1"><b>${u.n} · rank ${r}/3</b><span>${r?'Now: '+u.d(r):'Untuned'}${nx?` · Next: ${u.d(r+1)}`:''}</span></div>${nx?`<button class="up-buy" data-core="${u.k}" ${ok?'':'disabled'}>${alloyTag(c[0])} ${coin(c[1])}</button>`:`<span class="up-max" style="min-width:56px">${r>=3?'MAX':'CORE L'+(r+1)}</span>`}</div>`;}).join('')+'</div>';
   $('#coreBody').querySelectorAll('[data-core]').forEach(b=>b.onclick=()=>{const k=b.dataset.core,r=core(k),c=CORE_COST[r];if(!c||r>=rl('tach')||stn.alloy<c[0]||S.bucks<c[1])return;stn.alloy-=c[0];S.bucks-=c[1];stn.core=stn.core||{};stn.core[k]=r+1;persist();sfx.buy();renderHangar();H.flash=1;});}
 function renderCrew(){const stn=ensureStation();crewSync();const rooms=CREWED.filter(k=>rl(k));
@@ -6177,7 +6185,7 @@ function renderHangar(){{const t=document.querySelector('.htab[data-t="ship"] sp
   $('#record').innerHTML=[['Systems cleared',cr.cleared],['Systems lost',cr.lost],['Best chain','×'+cr.bestChain],['Best rank',cr.bestRank||'—'],
     ['Credits earned',coin(cr.earned)],['Contacts handled',cr.contacts],['Attacks repelled',cr.repelled],['Perks fired',cr.perks]]
     .map(([k,v])=>`<div class="rec"><span>${k}</span><b>${v}</b></div>`).join('');
-  {let cx=$('#codexBox');if(!cx){cx=document.createElement('div');cx.id='codexBox';cx.className='record';cx.style.marginTop='14px';$('#record').after(cx);}cx.innerHTML=attrHTML()+'<div style="height:12px"></div>'+codexHTML();}
+  {let cx=$('#codexBox');if(!cx){cx=document.createElement('div');cx.id='codexBox';cx.className='record';cx.style.marginTop='14px';$('#record').after(cx);}cx.innerHTML=codexHTML();}{const tr=$('#traitRow');if(tr)tr.innerHTML=traitChips();}
   // --- ship ---
   const up=$('#upgrades');up.innerHTML='';
   UP_KEYS.forEach((k,i)=>{
@@ -6213,7 +6221,7 @@ function renderHangar(){{const t=document.querySelector('.htab[data-t="ship"] sp
     const where=S.slots.map((k,i)=>k===p.k?`×${i+3}`:null).filter(Boolean);
     const row=document.createElement('div');row.className='up perkrow'+(owned?'':' locked')+(inSel?' equipped':'');
     row.append(smallCanvas(perkIcon(p)));
-    row.insertAdjacentHTML('beforeend',`<div class="up-name">${p.name.toUpperCase()}${where.length?`<span class="chips">${where.map(w=>`<i>${w}</i>`).join('')}</span>`:''}</div><div class="up-next">${p.desc(chainScale(p,tier===4?1.5:1),Math.min(3,tier))}</div>`);
+    row.insertAdjacentHTML('beforeend',`<div class="up-name">${p.name.toUpperCase()}${where.length?`<span class="chips">${where.map(w=>`<i>${w}</i>`).join('')}</span>`:''}</div><div class="up-next">${p.desc(chainScale(p,tier===4?1.5:1),Math.min(3,tier))} <span style="color:${PERK_SCALES.includes(p.k)?'#5ef0d0':'var(--dim)'};font-size:.9em">${PERK_SCALES.includes(p.k)?'↑ Scales with difficulty.':p.k==='lock'?'Contact effect: fixed.':p.k==='echo'?'Chain effect: fixed.':'Tile effect: fixed.'}</span></div>`);
     const btn=document.createElement('button');btn.className='up-buy';
     if(!owned){btn.innerHTML=coin(p.cost);btn.disabled=S.bucks<p.cost;btn.onclick=()=>{if(S.bucks<p.cost)return;S.bucks-=p.cost;S.perks[p.k]=true;persist();sfx.buy();renderHangar();};}
     else if(inSel){btn.textContent='EQUIPPED';btn.disabled=true;}
@@ -6465,9 +6473,9 @@ const PERKS=[
   {k:'barrage',name:'Strafing run',cost:300,icon:()=>BARR_IC,v:[0,6,10,15],
     desc:(p,t)=>`Your guns pick off ${p.v[t]} tiles one by one. They clear like a match and charge your systems.`,
     apply:(p,t)=>{G.barrQ=(G.barrQ||0)+p.v[t];vpPop('STRAFING RUN','#7ff3ff');}},
-  {k:'mega',name:'Mega clear',cost:220,icon:()=>MEGA_IC,v:[0,1,2,3],
+  {k:'mega',name:'Bombing run',cost:220,icon:()=>MEGA_IC,v:[0,1,2,3],
     desc:(p,t)=>`Detonate ${p.v[t]===1?'a 3×3 blast':p.v[t]+' 3×3 blasts'} on the board. The tiles clear like a match and charge your systems.`,
-    apply:(p,t)=>{G.megaQ=(G.megaQ||0)+p.v[t];vpPop('MEGA CLEAR','#ffd84a');}},
+    apply:(p,t)=>{G.megaQ=(G.megaQ||0)+p.v[t];vpPop('BOMBING RUN','#ffd84a');}},
 ];
 const MEGA_IC=(()=>{const c=blankCanvas(9,9),x=c.getContext('2d');x.fillStyle='#ffd84a';for(const[a,b]of[[4,0],[4,8],[0,4],[8,4],[1,1],[7,1],[1,7],[7,7]])x.fillRect(a,b,1,1);x.fillRect(2,2,5,5);x.fillStyle='#fff3bf';x.fillRect(3,3,3,3);x.fillStyle='#ff9640';x.fillRect(4,4,1,1);return c;})();
 // one blast per call; the frame loop keeps calling while blasts are queued and the board is idle
@@ -6753,7 +6761,11 @@ function fixSlots(){if(!S.slots)S.slots=DEFAULT_SLOTS.slice();const s4=S.slots[3
   {const pk=PERKS.find(p=>p.k===s4);S.slots.push(pk&&!S.slots.includes(s4)&&(pk.cost===0||S.perks[s4])?s4:'');}}
 const CHAIN_X=(()=>{const c=document.createElement('canvas');c.width=c.height=16;const x=c.getContext('2d');x.strokeStyle='#7a5a00';x.lineWidth=5;x.lineCap='square';x.beginPath();x.moveTo(3,3);x.lineTo(13,13);x.moveTo(13,3);x.lineTo(3,13);x.stroke();x.strokeStyle='#ffd84a';x.lineWidth=3;x.beginPath();x.moveTo(3,3);x.lineTo(13,13);x.moveTo(13,3);x.lineTo(3,13);x.stroke();return c;})();
 const chainLv=()=>(S&&S.chainLv)||0,chainCost=()=>Math.round(120*Math.pow(1.35,chainLv())*consMul());
-function chainScale(p,x=1){const m=(['burn','surge','repair','decoy'].includes(p.k)?(1+.1*chainLv())*(1+.07*Math.max(0,((G&&G.T)||1)-1)+.1*Math.max(0,((S.gal&&S.gal.num)||1)-1)):1)*x;if(m===1)return p;const sc=a=>a?a.map(x=>x%1?Math.round(x*m*10)/10:Math.round(x*m)):a;return Object.assign({},p,{v:sc(p.v),g:sc(p.g),f:sc(p.f)});}
+/* v160.5: one difficulty multiplier for every non-tile bonus: +7% per star tier, +10% per constellation.
+   Used by chain combos and Overdrive payouts. Tile and obstacle effects never use it. */
+const diffMul=()=>1+.07*Math.max(0,((typeof G==='object'&&G&&G.T)||1)-1)+.1*Math.max(0,consNum()-1);
+const PERK_SCALES=['burn','surge','repair','decoy'];   // AU, gap, charge, hull/fuel. Not scaled: control, lock, barrage, mega (tiles/contacts) and echo (chain count)
+function chainScale(p,x=1){const m=(PERK_SCALES.includes(p.k)?(1+.1*chainLv())*diffMul():1)*x;if(m===1)return p;const sc=a=>{if(!a)return a;const dec=a.some(x=>x%1);return a.map(x=>dec?Math.round(x*m*10)/10:Math.round(x*m));};return Object.assign({},p,{v:sc(p.v),g:sc(p.g),f:sc(p.f)});}
 function maybeOfferPerk(chain){
   if(chain<3||G.ending||!G.running||G.perkCD>0||CINE||!feat('perks'))return;
   const sl=S.slots||DEFAULT_SLOTS,tier=Math.min(4,chain-2),p0=PERKS.find(x=>x.k===(sl[tier-1]||sl[2]));if(!p0)return;const vt=Math.min(3,tier),p=chainScale(p0,tier===4&&sl[3]?1.5:1);
@@ -6858,7 +6870,7 @@ function drawDangerHUD(c,CW,CH,t){
 }
 
 /* ================= FLIGHT REPORT (dev) ================= */
-const BUILD='v160.4-starless';
+const BUILD='v160.5-starless';
 // brand: every visible name comes from GAME_NAME (title tags in the head are the only other copy)
 document.title=GAME_NAME;document.querySelectorAll('[data-gn]').forEach(e=>e.textContent=GAME_NAME);{const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=GAME_NAME;}
 function newReport(){return{spawn:{asteroid:0,enemy:0,planet:0,well:0,gunship:0,attack:0,pod:0},
@@ -7515,7 +7527,7 @@ const TRAIN_CH=[
   {say:'When a match drops tiles that make another match, that is a chain. Chains count up: ×2, ×3 and beyond.',next:'tap',board:trLay([])},
   {say:'You have four combo slots, for chains of ×3, ×4, ×5 and ×6+. Each fires the perk you equip, automatically, when you land a chain that size. You set them in the War room.',next:'tap'},
   {say:'Some perks help the viewport: Afterburner leaps toward the gate and opens the gap, System surge tops up all four systems, Patch & refuel restores hull and fuel, and Decoy flare opens the gap. Their strength scales with your tier so they keep up with the threats.',next:'tap'},
-  {say:'Others change the board or the next moments: Strafing run and Mega clear blast tiles and charge your systems, Damage control sweeps over every damaged tile plus a few more and turns them into your Tile systems, and Target lock makes the next contact clear perfectly whatever your charge.',next:'tap'},
+  {say:'Others change the board or the next moments: Strafing run and Bombing run blast tiles and charge your systems, Damage control sweeps over every damaged tile plus a few more and turns them into your Tile systems, and Target lock makes the next contact clear perfectly whatever your charge.',next:'tap'},
   {say:'Chain echo starts your next chain higher, so chains feed each other. The ×6+ slot is SUPERNOVA, and an empty slot falls back to the one below it.',next:'end'}]},
 ];
 TRAIN_CH.splice(4,0,
