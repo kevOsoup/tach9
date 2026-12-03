@@ -3006,7 +3006,7 @@ function openDebug(tab){
       +card('DIFFICULTY',[[.7,'Easy'],[1,'Normal'],[1.3,'Hard']].map(([v,l])=>B('dif:'+v,l,dif===v)).join(''))
       +card('OVERDRIVE MINI-GAMES',OD_TESTS.map(([m,l])=>B('od:'+m,l)).join(''),'Plays the mini-game with nothing paid out.')
       +card('TERRAFORM',B('trun:1','Terraform Run · Easy')+B('trun:3','Mid')+B('trun:6','Hard')+'<span style="flex-basis:100%"></span>'+B('tf:0','Old reels test · Easy')+B('tf:9','Mid')+B('tf:16','Hard'),'From the map or ship. A dummy world: nothing is saved.')
-      +card('BRIEFING STYLE',B('bs:classic','Classic',(AUD.briefStyle||'classic')==='classic')+B('bs:scan','Scanner (prototype)',AUD.briefStyle==='scan')+B('bprev','Preview this star'),'Applies to every launch until you switch back.')
+      +card('BRIEFING STYLE',B('bs:scan','Scanner',AUD.briefStyle!=='classic')+B('bs:classic','Classic (old)',AUD.briefStyle==='classic')+B('bprev','Preview this star'),'Applies to every launch until you switch back.')
       +card('MECHANICS',B('trace','Gate Trace')+B('starline','Starline')+B('legend','Legend milestone pick'),'Starline needs a run in progress.')
       +card('ONBOARDING',B('onb','Replay first-run help'),'Resets the first-3-runs match hints and the map lane intro.')
       +card('PILOT TRAITS · SAVES',[0,3,6,10].map(v=>B('tr:'+v,'All '+v)).join(''),`Now: Nerve ${attrOf('nerve')} · Rapport ${attrOf('rapport')} · Lore ${attrOf('lore')}`);}
@@ -3918,7 +3918,7 @@ function showStarWidget(s){
       <div class="sw-s"><span title="Threat"><i class="sw-thr">${'▮'.repeat(Math.min(thr+1,8))}</i></span><span title="Gate bonus">${coin(pay2)}</span><span title="Alloy">${alloyTag(s.alloy)}</span>${canTradeAt(s.id)?`<button class="sw-buy" id="swBuy" ${s.alloy>0&&S.bucks>=alloyPrice(s)?'':'disabled'}>${s.alloy>0?`+1 ${alloyTag('')} ${coin(alloyPrice(s))}`:'Sold out'}</button>`:''}<span title="Distance">◎ ${gateLen(thr).toFixed(0)} AU</span></div>
       ${chips.length?`<div class="sw-c">${chips.map(([ic,l,c])=>`<i style="--tc:${c}"><b>${ic}</b>${l}</i>`).join('')}</div>`:''}
       ${dial}${tfRow}
-      ${i>=0?`<canvas id="swScan"></canvas><button class="sw-more" id="swMore">${MAP.wFull?'▾ Less':'▴ Details'}</button>`:''}`;
+      `;   /* v163: the expanded system panel is gone; the scanner briefing shows those details at launch */
     const ic=$('#swIc'),img=SYS_MARK(s.key);ic.width=img.width;ic.height=img.height;if(g.cons&&s.terraLost){ic.getContext('2d').clearRect(0,0,ic.width,ic.height);debrisMark(ic.getContext('2d'),ic.width/2,ic.height/2,ic.width,s.id);}else ic.getContext('2d').drawImage(img,0,0);
     w.classList.toggle('full',!!(MAP.wFull&&i>=0));
     const bu=$('#swBuy');if(bu)bu.onclick=e=>{e.stopPropagation();if(buyAlloyAt(s.id))showStarWidget(s);};
@@ -4627,7 +4627,7 @@ function showBrief(ch){{const o=terraOpt(ch);BRIEF_T=!!o&&!o.lk&&MAP.tSel===ch.s
     {const ul=$('#brBody').querySelector('.br-ul');if(ul)ul.remove();}
     if(kk[3])kk[3].innerHTML='<span>Gauges</span><b style="color:#d5dcea">Gravity · Oxygen</b>';
     const mx=$('#brBody').querySelector('.br-mix');if(mx)mx.innerHTML='<div style="grid-column:1/-1;width:100%;box-sizing:border-box;border:1px solid #2b3b5e;border-radius:10px;padding:12px;color:#aebbd6;font-size:13px;line-height:1.45"><b style="font:10px Silkscreen,monospace;letter-spacing:.14em;color:#7fd0ff;display:block;margin-bottom:6px">PLANET HAZARDS</b>Comets and swarms hit Gravity. Eruptions burn it. Radiation storms and water surges drain Oxygen. Seed clouds refill it.</div>';}
-  if(AUD.briefStyle==='scan')scanApply(ch);
+  if(AUD.briefStyle!=='classic')scanApply(ch);   // v163: Scanner is the default
   $('#brBody').querySelectorAll('canvas[data-spr]').forEach(cv=>{const img=CONTACT_SPR(cv.dataset.spr);cv.width=img.width;cv.height=img.height;cv.getContext('2d').drawImage(img,0,0);});
   $('#brBody').querySelectorAll('canvas[data-ic]').forEach(cv=>{cv.width=9;cv.height=9;cv.getContext('2d').drawImage(ICONS[+cv.dataset.ic],0,0);});};
   $('#brTitle').textContent='';
@@ -4645,7 +4645,7 @@ function showBrief(ch){{const o=terraOpt(ch);BRIEF_T=!!o&&!o.lk&&MAP.tSel===ch.s
   show('#brief',true);tone(880,.05,'square',.02);
   setTimeout(()=>{if(!BRIEF)return;if(unl('depth'))coach('depth');},780);});}
 
-/* ================= SCANNER BRIEFING (v162, prototype) =================
+/* ================= SCANNER BRIEFING (v162; default from v163) =================
    Briefing style "Scanner" (Debug > Tools, or Settings): the top of the briefing becomes one radar.
    A sweep passes over the system and locks four readouts in turn, contacts appear as blips with the
    system that answers them, and bonus/twist shrink to two chips (tap for the full line).
@@ -7052,7 +7052,7 @@ function drawDangerHUD(c,CW,CH,t){
 }
 
 /* ================= FLIGHT REPORT (dev) ================= */
-const BUILD='v162.1-starless';
+const BUILD='v163-starless';
 // brand: every visible name comes from GAME_NAME (title tags in the head are the only other copy)
 document.title=GAME_NAME;document.querySelectorAll('[data-gn]').forEach(e=>e.textContent=GAME_NAME);{const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=GAME_NAME;}
 function newReport(){return{spawn:{asteroid:0,enemy:0,planet:0,well:0,gunship:0,attack:0,pod:0},
