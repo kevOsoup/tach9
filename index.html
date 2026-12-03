@@ -4671,7 +4671,7 @@ function scanApply(ch){
   body.prepend(wrap);
   wrap.querySelectorAll('.chip-x').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();const full=decodeURIComponent(b.dataset.full),open=b.dataset.open==='1';b.dataset.open=open?'0':'1';
     b.lastChild.textContent=' '+(open?chipShort(full):full.replace(/<[^>]+>/g,''));sfx.tick();}));}
-function drawScan(dt){
+function drawBriefScan(dt){
   const d=BRIEF&&BRIEF.scan,cv=$('#brScan');if(!d||!cv)return;const W=cv.clientWidth,H=cv.clientHeight;if(!W)return;
   if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
   const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.imageSmoothingEnabled=false;c.clearRect(0,0,W,H);
@@ -4713,7 +4713,7 @@ function drawScan(dt){
       c.font='10px Silkscreen, monospace';c.textAlign='center';c.fillText(l,x+bw/6,by-4);});}
   if(d.terra){c.font='11px Silkscreen, monospace';c.textAlign='center';c.fillStyle='#bdf7dc';c.fillText('TERRAFORM',cx,cy+R+18);}}
 
-function drawBrief(dt){if(!BRIEF)return;if(BRIEF.scan){BRIEF.t+=dt;const n=Math.min(BRIEF.title.length,Math.floor(BRIEF.t*38));if(n!==BRIEF.typed){BRIEF.typed=n;$('#brTitle').textContent=BRIEF.title.slice(0,n)+(n<BRIEF.title.length?'▌':'');}drawScan(dt);return;}const cv=$('#brCv');if(!cv)return;const W=cv.clientWidth,H=cv.clientHeight;if(!W)return;
+function drawBrief(dt){if(!BRIEF)return;if(BRIEF.scan){BRIEF.t+=dt;const n=Math.min(BRIEF.title.length,Math.floor(BRIEF.t*38));if(n!==BRIEF.typed){BRIEF.typed=n;$('#brTitle').textContent=BRIEF.title.slice(0,n)+(n<BRIEF.title.length?'▌':'');}drawBriefScan(dt);return;}const cv=$('#brCv');if(!cv)return;const W=cv.clientWidth,H=cv.clientHeight;if(!W)return;
   if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
   const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.imageSmoothingEnabled=false;c.clearRect(0,0,W,H);BRIEF.t+=dt;const t=BRIEF.t;
   // title types itself in
@@ -7052,7 +7052,7 @@ function drawDangerHUD(c,CW,CH,t){
 }
 
 /* ================= FLIGHT REPORT (dev) ================= */
-const BUILD='v162-starless';
+const BUILD='v162.1-starless';
 // brand: every visible name comes from GAME_NAME (title tags in the head are the only other copy)
 document.title=GAME_NAME;document.querySelectorAll('[data-gn]').forEach(e=>e.textContent=GAME_NAME);{const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=GAME_NAME;}
 function newReport(){return{spawn:{asteroid:0,enemy:0,planet:0,well:0,gunship:0,attack:0,pod:0},
