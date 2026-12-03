@@ -1,5 +1,5 @@
 // Starless offline cache. Web builds replace CACHE with a content hash for automatic updates.
-const CACHE='starless-v160.6';
+const CACHE='starless-v161';
 const FILES=["./", "index.html", "manifest.webmanifest", "icons/icon-1024.png", "icons/favicon-64.png", "icons/icon-192.png", "icons/apple-touch-icon.png", "icons/icon-512.png", "fonts/oxanium-latin-ext-400-normal.woff2", "fonts/oxanium-latin-400-normal.woff2", "fonts/oxanium-latin-700-normal.woff2", "fonts/silkscreen-latin-400-normal.woff2", "fonts/oxanium-latin-ext-600-normal.woff2", "fonts/silkscreen-latin-700-normal.woff2", "fonts/silkscreen-latin-ext-700-normal.woff2", "fonts/oxanium-latin-ext-700-normal.woff2", "fonts/silkscreen-latin-ext-400-normal.woff2", "fonts/oxanium-latin-600-normal.woff2"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});

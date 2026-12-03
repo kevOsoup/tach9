@@ -380,6 +380,8 @@ button:disabled{cursor:default}
 .plate{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 8px;font-family:var(--f-display);font-size:8px;letter-spacing:.22em;color:var(--dim)}
 .plate .led{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--sns);box-shadow:0 0 6px var(--sns);margin-right:6px;vertical-align:middle;animation:blink 1.6s steps(2) infinite}
 .gauges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.gauge.need{animation:gNeed 1s ease-in-out infinite}
+@keyframes gNeed{50%{border-color:#fff;box-shadow:0 0 10px rgba(255,255,255,.45)}}
 .gauge{background:#0f182c;border:1px solid var(--bezel);border-radius:8px;padding:6px 7px 5px;display:flex;flex-direction:column;gap:5px;min-width:0;transition:border-color .2s}
 .g-top{display:flex;align-items:center;gap:5px;font-family:var(--f-display);font-size:8px;letter-spacing:.04em;min-width:0}
 .g-top span{white-space:nowrap;overflow:hidden}
@@ -1041,6 +1043,7 @@ i.od-g{font-style:normal;width:30px;text-align:center;flex:none;font-size:20px;l
       <div class="srow"><span>Screen shake</span><button class="tog" id="togShake">On</button></div>
       <div class="srow"><span>Mission briefing</span><button class="tog" id="togBrief">On</button></div>
       <div class="srow"><span>Captain’s tips</span><button class="tog" id="togTips">On</button></div>
+      <div class="srow"><span>Match hints</span><div class="seg" id="hintSeg"><button data-v="auto">Auto</button><button data-v="on">On</button><button data-v="off">Off</button></div></div>
       <div class="srow"><span>Tester mode</span><button class="tog" id="togQA">On</button></div>
       <div class="srow"><span>Launch countdown</span><div class="seg" id="cdSeg"><button data-v="0">Off</button><button data-v="3">3s</button><button data-v="5">5s</button></div></div>
       <button class="btn ghost" id="optDebug">Debug</button>
@@ -1919,6 +1922,7 @@ function renderSound(){
   const tg=(id,on)=>{const b=$(id);b.setAttribute('aria-pressed',on?'true':'false');b.textContent=on?'On':'Off';};
   tg('#togMusic',AUD.music);tg('#togSfx',AUD.sfx);tg('#togZoom',AUD.zoom!==false);tg('#togBrief',AUD.brief!==false);tg('#togQA',AUD.tester!==false);tg('#togTips',AUD.tips!==false);tg('#togShake',AUD.shake!==false);
   document.querySelectorAll('#cdSeg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===(AUD.cd??3)?'true':'false'));
+  document.querySelectorAll('#hintSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===(AUD.hints||'auto')?'true':'false'));
   $('#volMaster').value=AUD.master;$('#volMusic').value=AUD.mv;$('#volSfx').value=AUD.sv;
   $('#volMusic').disabled=!AUD.music;$('#volSfx').disabled=!AUD.sfx;
   $('#volMasterV').textContent=AUD.master;$('#volMusicV').textContent=AUD.mv;$('#volSfxV').textContent=AUD.sv;
@@ -2368,7 +2372,7 @@ function drawViewport(){
     const col=TYPES[e.reqs[0].m].color;
     c.fillStyle='rgba(5,8,16,.85)';rr(c,x-w/2,y-8,w,16,5);c.fill();
     c.strokeStyle=armed?'#ffffff':col;c.lineWidth=armed?1.5:1;c.stroke();
-    let cx=x-w/2+5;
+    let cx=x-w/2+5;e._bx=x;e._by=y;e._bw=w;
     for(const p of parts){const ok=G.meters[p.q.m]>=p.q.c,qc=TYPES[p.q.m].color;
       if(ok){c.fillStyle=qc+'40';rr(c,cx-2,y-6,p.w+4,12,3);c.fill();}
       c.drawImage(ICONS[p.q.m],Math.round(cx),Math.round(y-5),9,9);c.fillStyle=qc;c.textAlign='left';c.fillText(p.txt,cx+12,y+1);cx+=p.w+7;}
@@ -3003,6 +3007,7 @@ function openDebug(tab){
       +card('OVERDRIVE MINI-GAMES',OD_TESTS.map(([m,l])=>B('od:'+m,l)).join(''),'Plays the mini-game with nothing paid out.')
       +card('TERRAFORM',B('trun:1','Terraform Run · Easy')+B('trun:3','Mid')+B('trun:6','Hard')+'<span style="flex-basis:100%"></span>'+B('tf:0','Old reels test · Easy')+B('tf:9','Mid')+B('tf:16','Hard'),'From the map or ship. A dummy world: nothing is saved.')
       +card('MECHANICS',B('trace','Gate Trace')+B('starline','Starline')+B('legend','Legend milestone pick'),'Starline needs a run in progress.')
+      +card('ONBOARDING',B('onb','Replay first-run help'),'Resets the first-3-runs match hints and the map lane intro.')
       +card('PILOT TRAITS · SAVES',[0,3,6,10].map(v=>B('tr:'+v,'All '+v)).join(''),`Now: Nerve ${attrOf('nerve')} · Rapport ${attrOf('rapport')} · Lore ${attrOf('lore')}`);}
   else if(DBG_TAB==='story'){
     body=card('THE WARDEN',B('open','Opening')+B('ending','Ending (after Ophiuchus)'))
@@ -3046,6 +3051,7 @@ async function dbgClick(e){const b=e.target.closest('[data-st]');if(!b)return;sf
   if(k==='trace'){const c=S.gal&&S.gal.cons?(CONSTELLATIONS[S.gal.ci]||CONSTELLATIONS.find(q=>q.name===S.gal.cons.name)):CONSTELLATIONS[0];const r=await gateTrace(c);toast(`Trace test: ${r.hit}/${r.total} lines, ${r.miss} misses. Not saved.`,'#7ff3ff');return;}
   if(k==='starline'){if(!inRun){toast('Open Debug from the pause menu during a run.','#ffb547');return;}closeDebug();closePauseForTest();setTimeout(()=>{if(B.busy||SL)return;B.busy=true;starline(7).then(()=>{B.busy=false;});},250);return;}
   if(k==='legend'){const prev=STORY_SANDBOX;STORY_SANDBOX=true;const a=await pickAttr();STORY_SANDBOX=prev;toast(`Picked ${a?ATTRS[a].n:'nothing'}. Not saved.`,'#ffd84a');return;}
+  if(k==='onb'){S.hintRuns=0;S.flags=S.flags||{};S.flags.lanes=false;persist();toast('First-run help reset: match hints for 3 runs, lane intro on the map.','#7ff3ff');return;}
   if(k==='tr'){S.attr={nerve:+v,rapport:+v,lore:+v};persist();openDebug();return;}
   if(k==='lc'||k==='lcall'){const list=k==='lc'?CINE_LAUNCH.filter(x=>x[0]===v):CINE_LAUNCH,key=(S.gal&&S.gal.stars[S.gal.at]&&S.gal.stars[S.gal.at].key)||'asteroid';
     for(const[m]of list)await launchCine(m,key,m==='arrive'?((S.gal&&S.gal.cons&&S.gal.cons.name)||'Crux'):'Test run');return;}
@@ -3066,6 +3072,40 @@ const cineRun=()=>[
   ['starline','Starline',()=>{if(!B.busy&&!SL){B.busy=true;starline(7).then(()=>{B.busy=false;});}}],
   ['exodus','Exodus escape',()=>startCine('exodus',{c:'#5ef0d0'},4.8)]];
 function closePauseForTest(){const so=$('#sound');if(so)so.classList.add('off');const p=$('#pause');if(p)p.classList.add('off');if(scene==='game')setPaused(false);}
+
+
+/* ================= MATCH HINTS (v161) =================
+   Shows the link the game never drew: threat → gauge → tiles. For the nearest identified contact
+   that still needs charge, a line runs from its badge to that system's gauge, the gauge glows and
+   tiles of that colour shimmer. On for a player's first 3 runs, then only after 5 s without a move.
+   Settings > Match hints: Auto / On / Off. */
+const HINT_RUNS=3;
+function hintMode(){return AUD.hints||'auto';}
+function hintTarget(){
+  if(!G.running||G.ending||G.countdown>0||paused||CINE||SL||G.tracing||IL||TF)return null;
+  const md=hintMode();if(md==='off')return null;
+  const auto=md==='on'||(S.hintRuns||0)<=HINT_RUNS||B.idle>5;if(!auto)return null;
+  let best=null;for(const e of G.events){if(e.resolved||e.dead||!e.ided||e._bx==null)continue;
+    const need=e.reqs.filter(q=>G.meters[q.m]<q.c);if(!need.length)continue;if(!best||e.p>best.e.p)best={e,need};}
+  return best;}
+function drawHints(t){
+  let cv=$('#hintCv');
+  const h=scene==='game'?hintTarget():null;
+  if(!h){if(cv&&cv.style.display!=='none'){cv.style.display='none';document.querySelectorAll('#gauges .gauge.need').forEach(g=>g.classList.remove('need'));}return;}
+  if(!cv){cv=document.createElement('canvas');cv.id='hintCv';cv.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6';document.body.append(cv);}
+  cv.style.display='block';const W=innerWidth,H=innerHeight;if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+  const vr=V.cv.getBoundingClientRect(),br=B.cv.getBoundingClientRect(),gs=[...document.querySelectorAll('#gauges .gauge')],T=B.tile;
+  const ms=new Set(h.need.map(q=>q.m));gs.forEach((g,i)=>g.classList.toggle('need',ms.has(i)));
+  const sx=vr.width/(V.cssW||vr.width),sy=vr.height/(V.cssH||vr.height),bx=vr.left+h.e._bx*sx,by=vr.top+(h.e._by+8)*sy,pulse=.55+.45*Math.sin(t*5);
+  h.need.slice(0,2).forEach((q,k)=>{const col=TYPES[q.m].color,g=gs[q.m];if(!g)return;const gr=g.getBoundingClientRect(),gx=gr.left+gr.width/2,gy=gr.top+2;
+    c.strokeStyle=col;c.globalAlpha=.75;c.lineWidth=2;c.setLineDash([5,5]);c.lineDashOffset=-t*30;
+    c.beginPath();c.moveTo(bx+(k?6:-6),by);c.bezierCurveTo(bx,by+40,gx,gy-40,gx,gy);c.stroke();c.setLineDash([]);
+    c.globalAlpha=.9;c.fillStyle=col;c.beginPath();c.moveTo(gx,gy+1);c.lineTo(gx-5,gy-7);c.lineTo(gx+5,gy-7);c.fill();
+    // the tiles that answer it
+    if(T){for(let r=0;r<ROWS;r++)for(let cc=0;cc<COLS;cc++){const tl=B.grid[r][cc];if(!tl||tl.t!==q.m||tl.dmg||tl.lock)continue;
+      const x=br.left+cc*T,y=br.top+r*T,ph=.5+.5*Math.sin(t*4+(r+cc)*.6);c.globalAlpha=.35+.45*ph;c.strokeStyle=col;c.lineWidth=2;c.beginPath();c.roundRect(x+3,y+3,T-6,T-6,6);c.stroke();}}});
+  {const bw=(h.e._bw||30)+8;c.globalAlpha=pulse*.7;c.strokeStyle='#ffffff';c.lineWidth=1.5;c.beginPath();c.roundRect(bx-bw/2,by-20,bw,24,7);c.stroke();c.globalAlpha=1;}}
 
 async function flareBurn(){
   let n=0;
@@ -3689,6 +3729,13 @@ function revealAround(g){const depth=1+Math.max(1,rle('comms'));let front=[g.at]
   for(let d=0;d<depth;d++){const nx=[];for(const id of front)for(const j of g.stars[id].links)if(!seen.has(j)){seen.add(j);g.stars[j].seen=true;nx.push(j);}front=nx;}}
 const salvageOf=st=>Math.max(.25,1-.3*st.clears);
 const moveCost=st=>25+15*st.r;
+/* v161: moving is shown, not explained. Once the current star has been run at least once, its lanes
+   animate outward with the move cost on each. The first time this happens the lanes pulse and the pilot says so. */
+const laneOpen=at=>!!at&&((at.clears||0)>0||!!at.terra||(S.gal&&S.gal.gate===at.id&&S.gal.gateWon));
+const lanePulse=t=>{const p=MAP.lanePulse;if(!p)return 0;const u=(performance.now()-p)/1000;if(u>3){MAP.lanePulse=0;return 0;}return Math.max(0,Math.sin(u*Math.PI*2))*(1-u/3);};
+function laneIntro(){const g=S.gal;if(!g||TR||(S.flags&&S.flags.lanes))return;if(!laneOpen(g.stars[g.at])||!g.stars[g.at].links.length)return;
+  S.flags=S.flags||{};S.flags.lanes=true;persist();MAP.lanePulse=performance.now();
+  setTimeout(()=>toast(`<b>${captainName().toUpperCase()}</b><br>We can jump now. The bright lanes show where, and what it costs.`,'#7ff3ff'),600);}
 function ensureGalaxy(){if(!S.gal||!S.gal.td){S.gal=genGalaxy((Math.random()*2**31)|0,S.gal&&S.gal.num||1,S.gal&&S.gal.ci);persist();}if(S.gal.cons)S.gal.stars.forEach(st=>st.seen=true);S.gal.stars.forEach(alloyInit);S.gal.stars.forEach(st=>sigInit(st,S.gal));initPhase4(S.gal);return S.gal;}
 function genChoices(){
   const g=ensureGalaxy(),here=g.stars[g.at];
@@ -3739,8 +3786,17 @@ function drawChart(t){
   // lanes
   for(const s of g.stars)for(const j of s.links){if(j<s.id)continue;const o=g.stars[j];if(!s.seen&&!o.seen)continue;
     let ex=px(o.x),ey=py(o.y),sx0=px(s.x),sy0=py(s.y);if(rvT!=null){let a=s,b=o;if(rvAt(a.id)>rvAt(b.id)){a=o;b=s;}if(rvT<rvAt(a.id))continue;const u=clamp((rvT-rvAt(a.id))/Math.max(.1,rvAt(b.id)-rvAt(a.id)),0,1);sx0=px(a.x);sy0=py(a.y);ex=sx0+(px(b.x)-sx0)*u;ey=sy0+(py(b.y)-sy0)*u;}
-    const live=(s.id===at.id||o.id===at.id)&&!MAP.anim;c.strokeStyle=live?'rgba(127,243,255,.55)':'rgba(127,143,178,.2)';c.lineWidth=live?1.5:1;
-    if(live)c.setLineDash([3,3]);c.beginPath();c.moveTo(sx0,sy0);c.lineTo(ex,ey);c.stroke();c.setLineDash([]);}
+    const live=(s.id===at.id||o.id===at.id)&&!MAP.anim,go=live&&laneOpen(at)&&rvT==null;
+    c.strokeStyle=live?(go?`rgba(127,243,255,${.5+.25*Math.sin(t*2.4)+.35*lanePulse(t)})`:'rgba(127,243,255,.55)'):'rgba(127,143,178,.2)';c.lineWidth=live?(go?2:1.5):1;
+    if(live){c.setLineDash([4,5]);if(go){const away=s.id===at.id;c.lineDashOffset=(away?-1:1)*t*14;}}
+    c.beginPath();c.moveTo(sx0,sy0);c.lineTo(ex,ey);c.stroke();c.setLineDash([]);c.lineDashOffset=0;
+    if(go){ // a light travels out along each lane, and the move cost sits at its midpoint
+      const from=s.id===at.id?s:o,to=from===s?o:s,fx=px(from.x),fy=py(from.y),tx=px(to.x),ty=py(to.y),q=(t*.45+to.id*.37)%1;
+      const lx=fx+(tx-fx)*q,ly=fy+(ty-fy)*q,a=Math.sin(q*Math.PI);c.fillStyle=`rgba(232,244,255,${.85*a})`;c.beginPath();c.arc(lx,ly,2.2,0,6.283);c.fill();
+      c.fillStyle=`rgba(127,243,255,${.25*a})`;c.beginPath();c.arc(lx,ly,5,0,6.283);c.fill();
+      const cost=moveCost(to),mx=(fx+tx)/2,my=(fy+ty)/2,short=S.bucks<cost,lbl=`${cost}`;c.font='700 10px Oxanium, sans-serif';const tw=c.measureText(lbl).width+16;
+      c.fillStyle='rgba(7,11,22,.85)';c.strokeStyle=short?'rgba(255,77,94,.7)':'rgba(127,243,255,.45)';c.lineWidth=1;c.beginPath();c.roundRect(mx-tw/2,my-8,tw,16,8);c.fill();c.stroke();
+      c.fillStyle='#ff7ad9';c.beginPath();c.arc(mx-tw/2+7,my,3,0,6.283);c.fill();c.fillStyle=short?'#ff8a95':'#e1e9f7';c.textAlign='left';c.textBaseline='middle';c.fillText(lbl,mx-tw/2+12,my+.5);c.textBaseline='alphabetic';}}
   // exodus gate: teal while parts are missing, gold once it can open
   if(rvShow(g.gate)){const gs=g.stars[g.gate],gx=px(gs.x),gy=py(gs.y),open=gateOpen(g),rgb=open?'255,216,74':'94,240,208';
     const lk=c.createRadialGradient(gx,gy,0,gx,gy,30);lk.addColorStop(0,`rgba(${rgb},${(open?.42:.2)+.1*Math.sin(t*3)})`);lk.addColorStop(1,`rgba(${rgb},0)`);c.fillStyle=lk;c.fillRect(gx-30,gy-30,60,60);
@@ -6923,7 +6979,7 @@ function drawDangerHUD(c,CW,CH,t){
 }
 
 /* ================= FLIGHT REPORT (dev) ================= */
-const BUILD='v160.6-starless';
+const BUILD='v161-starless';
 // brand: every visible name comes from GAME_NAME (title tags in the head are the only other copy)
 document.title=GAME_NAME;document.querySelectorAll('[data-gn]').forEach(e=>e.textContent=GAME_NAME);{const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=GAME_NAME;}
 function newReport(){return{spawn:{asteroid:0,enemy:0,planet:0,well:0,gunship:0,attack:0,pod:0},
@@ -7053,7 +7109,7 @@ function drawBoardClearFX(c){
 /* ================= FLOW ================= */
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function goSplash(){scene='splash';SP.shipX=-innerWidth*.6;renderSplash();renderInstall();only('#splash');}
-function goMap(){if(document.body.classList.contains('terra')){G.terra=false;G.survey=false;skinTerra(false);}if($('#chartBox'))$('#chartBox').classList.remove('big'),$('#zBig').textContent='⤢',MAP.z=1,MAP.panX=MAP.panY=0;scene='map';renderMap();only('#map');setTimeout(storyTick,800);}
+function goMap(){if(document.body.classList.contains('terra')){G.terra=false;G.survey=false;skinTerra(false);}if($('#chartBox'))$('#chartBox').classList.remove('big'),$('#zBig').textContent='⤢',MAP.z=1,MAP.panX=MAP.panY=0;scene='map';renderMap();only('#map');setTimeout(storyTick,800);setTimeout(laneIntro,1400);}
 function goHangar(){scene='hangar';renderHangar();only('#hangar');}
 function openQuarters(){ensureStation();H.tab='quarters';H.room='habitat';H.intro=false;sfx.tick();goHangar();const b=$('#hangar .hg-body');if(b)b.scrollTop=0;}
 function openPilotIntro(){H.tab='quarters';H.room='habitat';H.intro=true;goHangar();}
@@ -7064,7 +7120,7 @@ function startRun(){
   const TP=TERRA_PENDING;TERRA_PENDING=false;TERRA_STATS=!!TP;if(!TP&&document.body.classList.contains('terra')){G.terra=false;G.survey=false;skinTerra(false);}
   CINE=null;RUNX=TR?null:{depth:depthNow(),load:loadFor(depthNow()),forced:FORCED[depthNow()]};const gx=!TR&&CHOICE&&CHOICE.gate&&S.gal&&S.gal.cons;if(gx){RUNX.depth=0;RUNX.f=[];RUNX.gate=true;RUNX.stage=0;RUNX.forced='loot';RUNX.load=loadFor(0);}
   if(TP)RUNX={depth:1,load:TP==='survey'?['line','nova','loot']:['line','nova'],forced:null,f:[],terra:true};
-  SYS=sysView(CHOICE.key);resetGame();{const nm=S.nextMod;if(nm&&!TR){if(nm.gap&&!TP){G.gap+=nm.gap;nm.gap=0;}if(nm.trace&&gx){G.traceBonus=nm.trace;nm.trace=0;}if(nm.charge){for(let m=0;m<4;m++)G.meters[m]=Math.min(ST.cap[m]-1,nm.charge);nm.charge=0;}}}G.boost=(TR||TP)?0:Math.min(boostStock(),S.boostUse||0);if(G.boost&&!TR&&!TP){S.boosts=boostStock()-G.boost;S.boostUse=0;persist();setTimeout(()=>{if(G.running)vpPop('TILE BOOST ×'+G.boost,'#ffd84a');},1200);}{const e=$('#tileCtr b');if(e)e.textContent='0';}G.hold=false;G.depth=gx?1:(RUNX?RUNX.depth:1);G.aegis=0;if(TP)terraInit(TP);if(gx){G.sayT=3;setTimeout(()=>{if(scene==='game'&&G.running)pilotSay('Steady!');},1400);}G.od=0;IL=null;setTimeout(odSync,60);if(peak('shipyard'))for(let m=0;m<4;m++)G.meters[m]=Math.min(ST.cap[m],G.meters[m]+2);sizeViewport();sizeBoard();G.shipY=V.H/2;makeTraces();
+  SYS=sysView(CHOICE.key);resetGame();if(!TR&&!(CHOICE&&CHOICE.test))S.hintRuns=(S.hintRuns||0)+1;{const nm=S.nextMod;if(nm&&!TR){if(nm.gap&&!TP){G.gap+=nm.gap;nm.gap=0;}if(nm.trace&&gx){G.traceBonus=nm.trace;nm.trace=0;}if(nm.charge){for(let m=0;m<4;m++)G.meters[m]=Math.min(ST.cap[m]-1,nm.charge);nm.charge=0;}}}G.boost=(TR||TP)?0:Math.min(boostStock(),S.boostUse||0);if(G.boost&&!TR&&!TP){S.boosts=boostStock()-G.boost;S.boostUse=0;persist();setTimeout(()=>{if(G.running)vpPop('TILE BOOST ×'+G.boost,'#ffd84a');},1200);}{const e=$('#tileCtr b');if(e)e.textContent='0';}G.hold=false;G.depth=gx?1:(RUNX?RUNX.depth:1);G.aegis=0;if(TP)terraInit(TP);if(gx){G.sayT=3;setTimeout(()=>{if(scene==='game'&&G.running)pilotSay('Steady!');},1400);}G.od=0;IL=null;setTimeout(odSync,60);if(peak('shipyard'))for(let m=0;m<4;m++)G.meters[m]=Math.min(ST.cap[m],G.meters[m]+2);sizeViewport();sizeBoard();G.shipY=V.H/2;makeTraces();
   for(let m=0;m<4;m++)gEls[m].bar.style.setProperty('--n',ST.cap[m]);
   B.waiters.length=0;B.dying=[];B.beams=[];B.bomb=null;B.barr=null;B.pops=[];B.hazards=[];B.sel=null;B.hint=null;B.idle=0;B.glow=null;
   fillBoard();B.busy=true;settle().then(()=>{B.busy=false;});
@@ -7489,6 +7545,7 @@ async function launchTerraRun(threat){
 $('#soundDone').onclick=()=>show('#sound',false);$('#sound').addEventListener('click',e=>{if(e.target.id==='sound')show('#sound',false);});
 $('#togMusic').onclick=()=>{AUD.music=!AUD.music;if(!AUD.music)musicStop();saveAudio();applyAudio();renderSound();};
 document.querySelectorAll('#cdSeg button').forEach(b=>b.onclick=()=>{AUD.cd=+b.dataset.v;saveAudio();renderSound();sfx.tick();});
+document.querySelectorAll('#hintSeg button').forEach(b=>b.onclick=()=>{AUD.hints=b.dataset.v;saveAudio();renderSound();sfx.tick();});
 $('#togShake').onclick=()=>{AUD.shake=AUD.shake===false;saveAudio();renderSound();sfx.tick();if(AUD.shake!==false)boardShake(5,true);};
 $('#togTips').onclick=()=>{AUD.tips=AUD.tips===false;saveAudio();renderSound();sfx.tick();};
 $('#optTips').onclick=()=>{resetTips();};
@@ -7744,7 +7801,7 @@ function frame(now){
       if(!paused&&G.megaQ&&!B.busy&&!CINE&&G.running&&!G.ending)fireMega();
       if(!paused&&G.barrQ&&!B.busy&&!CINE&&G.running&&!G.ending)fireBarrage();
       if(!paused){if(CINE)updateCine(dt);else if(G.countdown>0)updateCountdown(dt);else if(G.tracing){}else{if(SL)updateStarline(dt);else if(TR)updateTrain(dt);else updateGame(dt);updateBoard(dt);}}
-      drawViewport();applyBoardShake(dt);drawBoard();if(SL)drawStarline();updateUI();drawGauges(SP.t);
+      drawViewport();applyBoardShake(dt);drawBoard();if(SL)drawStarline();updateUI();drawHints(now/1000);drawGauges(SP.t);
     }
     if(TR&&scene!=='game'){TR.t+=dt;trPoll();trPaintRings();}
     if(scene==='map'){drawChart(SP.t);drawWidgetScan(SP.t);}
