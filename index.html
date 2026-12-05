@@ -279,7 +279,10 @@ button:disabled{cursor:default}
 .rc-open{background:transparent;color:var(--rc);box-shadow:inset 0 0 0 2px var(--rc),0 0 18px color-mix(in srgb,var(--rc) 25%,transparent);font-size:13px;padding:13px 12px;display:flex;justify-content:center;gap:10px}
 .rc-open span{font-size:18px;line-height:.8}
 #rcOpenBox:not(:empty){margin-bottom:10px}#rcOpenBox .rc-open{width:100%}
-.room-pane{margin-bottom:12px;padding:10px;border-radius:14px;border:1px solid color-mix(in srgb,var(--rc,#7ff3ff) 45%,transparent);background:rgba(10,16,32,.55)}.room-pane[hidden]{display:none}.room-pane .slots{grid-template-columns:repeat(4,minmax(0,1fr))}.room-pane .slot .eff{font-size:10px}.rp-head{display:flex;align-items:center;gap:10px;margin:0 2px 10px;font:400 11px var(--f-display);letter-spacing:.12em;color:var(--rc,#7ff3ff)}.rp-head .linkbtn{margin-left:auto;font-size:12px}.rp-lv{color:#9fb0d8;font-size:9px}.room-pane .hpane{gap:10px}
+.room-pane{margin-bottom:12px;padding:10px;border-radius:14px;border:1px solid color-mix(in srgb,var(--rc,#7ff3ff) 45%,transparent);background:rgba(10,16,32,.55)}.room-pane[hidden]{display:none}
+.perk-lock{display:grid;gap:4px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,216,74,.5);background:rgba(255,216,74,.07);color:#e1e9f7;font-size:13px}.perk-lock[hidden]{display:none}
+.perk-lock>b{font:400 10px var(--f-display);letter-spacing:.12em;color:#ffd84a}.perk-lock i{display:block;height:6px;border-radius:3px;background:linear-gradient(90deg,#ffd84a calc(var(--p)*100%),rgba(255,255,255,.1) 0)}
+.slots.locked,.upgrades.locked{opacity:.55}.room-pane .slots{grid-template-columns:repeat(4,minmax(0,1fr))}.room-pane .slot .eff{font-size:10px}.rp-head{display:flex;align-items:center;gap:10px;margin:0 2px 10px;font:400 11px var(--f-display);letter-spacing:.12em;color:var(--rc,#7ff3ff)}.rp-head .linkbtn{margin-left:auto;font-size:12px}.rp-lv{color:#9fb0d8;font-size:9px}.room-pane .hpane{gap:10px}
 .rc-open{align-items:center;justify-content:flex-start}.rc-open b{flex:1;text-align:left;font-weight:400}.nav-i svg{width:22px;height:22px;display:block}
 .rc-up{border:1px solid color-mix(in srgb,var(--rc) 45%,#1e2c4a);border-radius:12px;background:#0b1324;padding:10px;display:flex;flex-direction:column;gap:10px}
 .up-row{display:grid;grid-template-columns:30px 1fr 18px 1fr;align-items:center;gap:8px}
@@ -2047,7 +2050,7 @@ function resetGame(){G.traceBonus=0;G.tracing=false;G.trace=null;if(SL){const r=
     events:[],spawnT:1.6,sincePlanet:0,contacts:0,cleared:0,bestChain:1,ending:null,endT:0,speedMul:1,
     shipY:null,shipDead:false,warpX:0,warpIn:0,catchT:-99,shake:0,flash:0,wobble:0,fx:[],pops:[],nebX:0,gap:ST.gapStart,
     runBucks:0,bounty:0,decayT:0,intT:14,skimT:5,alarmT:0,milestones:{half:false,sight:false},
-    sensor:sensorNow(),fireT:Math.max(6,8-.4*T*dif()),braceT:0,runTime:0,strike:null,strikeT:26+Math.random()*12,perkCD:0,autoClear:0,
+    sensor:sensorNow(),fireT:Math.max(6,8-.4*T*dif()),braceT:0,runTime:0,strike:null,strikeT:26+Math.random()*12,perkCD:0,lockNote:0,cdNote:0,autoClear:0,
     log:{tiles:[0,0,0,0,0,0],hazards:0,firesOut:0,debris:0}});
   G.R=newReport();G.danger=null;G.alertT=0;
 }
@@ -6673,6 +6676,9 @@ function renderHangarBase(){{const t=document.querySelector('.htab[data-t="ship"
     if(p){b.append(smallCanvas(perkIcon(p)));b.insertAdjacentHTML('beforeend',`<b>${p.name}</b><span class="eff">${p.short(chainScale(p,tier===4?1.5:1),Math.min(3,tier))}</span>`);}
     else b.insertAdjacentHTML('beforeend','<b>Empty</b>');
     b.onclick=()=>{H.slot=i;sfx.tick();renderHangar();};sl.append(b);});
+  {let lk=$('#perkLock');if(!lk){lk=document.createElement('div');lk.id='perkLock';lk.className='perk-lock';$('#slots').before(lk);}
+    const L=perksLocked();lk.hidden=!L;if(L)lk.innerHTML=`<b>🔒 COMBO PERKS LOCKED</b><span>They start firing after <b>${UNL.perks}</b> cleared runs · <b>${prog()}/${UNL.perks}</b></span><i style="--p:${Math.min(1,prog()/UNL.perks)}"></i>`;
+    $('#slots').classList.toggle('locked',L);$('#perkShop').classList.toggle('locked',L);}
   $('#slotHint').textContent=`Choose a perk for the ×${H.slot+3}${H.slot===3?'+':''} slot (${TIER_NAME[H.slot+1].toLowerCase()}).`;
   const box=$('#perkShop');box.innerHTML='';
   PERKS.forEach(p=>{
@@ -6740,6 +6746,7 @@ function drawBay(dt){
       if(p){c.font='7px Silkscreen, monospace';c.fillStyle=col;const words=p.short(chainScale(p,tier===4?1.5:1),Math.min(3,tier)).split(' · ');words.forEach((w2,j)=>c.fillText(w2,x,cy+r+24+j*10));}
       if(sel){c.strokeStyle=col;c.lineWidth=1;c.setLineDash([2,3]);c.strokeRect(Math.round(x-W*.115)+.5,6.5,Math.round(W*.23),Hh-13);c.setLineDash([]);}});
     c.font='7px Silkscreen, monospace';c.fillStyle='rgba(225,233,247,.45)';c.textAlign='left';c.fillText('TAP A SLOT',10,Hh-10);
+    if(perksLocked()){c.fillStyle='rgba(4,6,13,.5)';c.fillRect(0,0,W,Hh);c.fillStyle='rgba(4,6,13,.9)';c.fillRect(0,Hh-22,W,22);c.font='9px Silkscreen, monospace';c.textAlign='center';c.fillStyle='#ffd84a';c.fillText(`LOCKED · ${prog()}/${UNL.perks} CLEARED RUNS`,W/2,Hh-10);}
     if(H.flash>0){c.globalAlpha=H.flash*.4;c.fillStyle=TIER_COL[H.slot+1];c.fillRect(0,0,W,Hh);c.globalAlpha=1;}
   }
 }
@@ -7225,7 +7232,11 @@ const chainLv=()=>(S&&S.chainLv)||0,chainCost=()=>Math.round(120*Math.pow(1.35,c
 const diffMul=()=>1+.07*Math.max(0,((typeof G==='object'&&G&&G.T)||1)-1)+.1*Math.max(0,consNum()-1);
 const PERK_SCALES=['burn','surge','repair','decoy'];   // AU, gap, charge, hull/fuel. Not scaled: control, lock, barrage, mega (tiles/contacts) and echo (chain count)
 function chainScale(p,x=1){const m=(PERK_SCALES.includes(p.k)?(1+.1*chainLv())*diffMul():1)*x;if(m===1)return p;const sc=a=>{if(!a)return a;const dec=a.some(x=>x%1);return a.map(x=>dec?Math.round(x*m*10)/10:Math.round(x*m));};return Object.assign({},p,{v:sc(p.v),g:sc(p.g),f:sc(p.f)});}
+const perksLocked=()=>!TR&&!unl('perks');   // v167.1: combo perks wait for UNL.perks cleared runs
 function maybeOfferPerk(chain){
+  if(chain>=3&&G.running&&!G.ending&&!TR){
+    if(perksLocked()){if(chain>=4&&!G.lockNote){G.lockNote=1;vpPop(`COMBO PERKS UNLOCK AT ${UNL.perks} WINS · ${prog()}/${UNL.perks}`,'#9fb0d8');}return;}
+    {const nw=performance.now()/1000;if(G.perkCD>0&&feat('perks')&&!CINE&&chain>=4&&nw-(G.cdNote||0)>3){G.cdNote=nw;vpPop('PERK RECHARGING','#7f8fb2');}}}
   if(chain<3||G.ending||!G.running||G.perkCD>0||CINE||!feat('perks'))return;
   const sl=S.slots||DEFAULT_SLOTS,tier=Math.min(4,chain-2),p0=PERKS.find(x=>x.k===(sl[tier-1]||sl[2]));if(!p0)return;const vt=Math.min(3,tier),p=chainScale(p0,tier===4&&sl[3]?1.5:1);
   if(G.tut)setTimeout(()=>coach('run_chain'),1400);G.perkCD=Math.max(5,10*Math.pow(.96,chainLv()));G.log.perks=(G.log.perks||0)+1;rEvent(`perk ${p.k} (x${chain})`);const np=G.pops.length;p.apply(p,vt);G.pops.length=np;startCine('perk',{p,tier:sl[tier-1]?tier:3,vt,chain},1.15);
@@ -7329,7 +7340,7 @@ function drawDangerHUD(c,CW,CH,t){
 }
 
 /* ================= FLIGHT REPORT (dev) ================= */
-const BUILD='v167-starless';
+const BUILD='v167.1-starless';
 // brand: every visible name comes from GAME_NAME (title tags in the head are the only other copy)
 document.title=GAME_NAME;document.querySelectorAll('[data-gn]').forEach(e=>e.textContent=GAME_NAME);{const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=GAME_NAME;}
 function newReport(){return{spawn:{asteroid:0,enemy:0,planet:0,well:0,gunship:0,attack:0,pod:0},
