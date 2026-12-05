@@ -127,6 +127,17 @@ button:disabled{cursor:default}
 .wsep{display:inline-block;width:1px;height:.9em;background:#5a2550;margin:0 8px;vertical-align:-.1em}
 .bucks .alloy+*{color:#cfe0f5}
 .stbay{height:clamp(330px,52vh,440px)}
+#svCv{display:block;width:100%;height:100%;touch-action:none;cursor:grab}#svCv[hidden]{display:none}
+.sv-head{display:none}
+#station.sv3 .stbay{flex:1;height:auto;min-height:260px}
+#station.sv3 .hg-body{position:absolute;left:0;right:0;bottom:0;height:62%;z-index:6;padding:0 14px 18px;background:linear-gradient(#0c1428,#070c1a);border-top:1px solid rgba(127,243,255,.35);border-radius:18px 18px 0 0;box-shadow:0 -12px 30px rgba(0,0,0,.55);transform:translateY(104%);transition:transform .34s cubic-bezier(.2,.8,.2,1)}
+#station.sv3.sheet .hg-body{transform:none}
+#station.sv3 .sv-head{display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:2;padding:10px 0 8px;background:#0c1428}
+#station.sv3 .sv-t{flex:1;min-width:0;text-align:center}#station.sv3 .sv-t b{display:block;font:400 12px var(--f-display);letter-spacing:.14em;color:#7ff3ff}#station.sv3 .sv-t span{font-size:12px;color:#9fb0d8}
+#station.sv3 .hg-body > .bay{height:clamp(120px,18vh,160px);margin-bottom:10px}
+#station.sv3 .rp-head .linkbtn{display:none}
+.hg-body.sl-l>*:not(.sv-head){animation:svL .28s ease-out}.hg-body.sl-r>*:not(.sv-head){animation:svR .28s ease-out}
+@keyframes svL{from{transform:translateX(40px);opacity:0}}@keyframes svR{from{transform:translateX(-40px);opacity:0}}
 .stbay canvas{cursor:pointer}
 .cg{display:flex;flex-direction:column;gap:6px}.cg-h{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--f-display);font-size:9px;letter-spacing:.12em;color:var(--dim)}.cg-h b{font-weight:400;color:#e6b86a}
 .cg-r{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;background:#0b1324;border:1px solid #1e2c4a;border-left:3px solid var(--tc);border-radius:8px;padding:7px 9px;font-size:12.5px}
@@ -910,9 +921,10 @@ i.od-g{font-style:normal;width:30px;text-align:center;flex:none;font-size:20px;l
       <div class="tb-title" id="stTitle">Ship</div>
       <button class="bucks w4" id="stBucks" aria-label="Credits, Alloy, Legend and Ship rating"></button>
     <button class="iconbtn gear" aria-label="Options"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M7 0h2l.4 2.1 1.3.5 1.8-1.2 1.4 1.4-1.2 1.8.5 1.3L16 7v2l-2.1.4-.5 1.3 1.2 1.8-1.4 1.4-1.8-1.2-1.3.5L9 16H7l-.4-2.1-1.3-.5-1.8 1.2-1.4-1.4 1.2-1.8-.5-1.3L0 9V7l2.1-.4.5-1.3-1.2-1.8 1.4-1.4 1.8 1.2 1.3-.5zM8 5a3 3 0 100 6 3 3 0 000-6z"/></svg></button></div>
-    <div class="bay stbay"><canvas id="stCv" aria-label="Ship cutaway. Tap a room."></canvas><div class="bay-label" id="stLabel"></div></div>
+    <div class="bay stbay"><canvas id="stCv" aria-label="Ship cutaway. Tap a room."></canvas><canvas id="svCv" aria-label="Your ship. Drag to turn, tap a module." hidden></canvas><div class="bay-label" id="stLabel"></div></div>
     <div class="rtabs" id="rtabs" role="tablist" aria-label="Ship rooms"></div>
     <div class="hg-body scroll">
+      <div class="sv-head" id="svHead"><button class="iconbtn" id="svPrev" aria-label="Previous module">‹</button><div class="sv-t"><b id="svName"></b><span id="svSub"></span></div><button class="iconbtn" id="svNext" aria-label="Next module">›</button><button class="iconbtn" id="svClose" aria-label="Close">✕</button></div>
       <div id="rcOpenBox"></div>
       <div id="roomPane" class="room-pane"></div>
       <div class="room-card" id="roomCard"></div>
@@ -3027,7 +3039,7 @@ function openDebug(tab){
       +card('DIFFICULTY',[[.7,'Easy'],[1,'Normal'],[1.3,'Hard']].map(([v,l])=>B('dif:'+v,l,dif===v)).join(''))
       +card('OVERDRIVE MINI-GAMES',OD_TESTS.map(([m,l])=>B('od:'+m,l)).join(''),'Plays the mini-game with nothing paid out.')
       +card('TERRAFORM',B('trun:1','Terraform Run · Easy')+B('trun:3','Mid')+B('trun:6','Hard')+'<span style="flex-basis:100%"></span>'+B('tf:0','Old reels test · Easy')+B('tf:9','Mid')+B('tf:16','Hard'),'From the map or ship. A dummy world: nothing is saved.')
-      +card('BRIEFING STYLE',B('bs:scan','Scanner',AUD.briefStyle!=='classic')+B('bs:classic','Classic (old)',AUD.briefStyle==='classic')+B('bprev','Preview this star'),'Applies to every launch until you switch back.')
+      +card('SHIP VIEW',B('sv:3d','3D ship',AUD.shipView!=='classic')+B('sv:classic','Cutaway (old)',AUD.shipView==='classic'),'The Ship screen: rotate the 3D ship and tap a module, or the old room cutaway.')+card('BRIEFING STYLE',B('bs:scan','Scanner',AUD.briefStyle!=='classic')+B('bs:classic','Classic (old)',AUD.briefStyle==='classic')+B('bprev','Preview this star'),'Applies to every launch until you switch back.')
       +card('MECHANICS',B('trace','Gate Trace')+B('starline','Starline')+B('legend','Legend milestone pick'),'Starline needs a run in progress.')
       +card('ONBOARDING',B('onb','Replay first-run help'),'Resets the first-3-runs match hints and the map lane intro.')
       +card('PILOT TRAITS · SAVES',[0,3,6,10].map(v=>B('tr:'+v,'All '+v)).join(''),`Now: Nerve ${attrOf('nerve')} · Rapport ${attrOf('rapport')} · Lore ${attrOf('lore')}`);}
@@ -3074,6 +3086,7 @@ async function dbgClick(e){const b=e.target.closest('[data-st]');if(!b)return;sf
   if(k==='starline'){if(!inRun){toast('Open Debug from the pause menu during a run.','#ffb547');return;}closeDebug();closePauseForTest();setTimeout(()=>{if(B.busy||SL)return;B.busy=true;starline(7).then(()=>{B.busy=false;});},250);return;}
   if(k==='legend'){const prev=STORY_SANDBOX;STORY_SANDBOX=true;const a=await pickAttr();STORY_SANDBOX=prev;toast(`Picked ${a?ATTRS[a].n:'nothing'}. Not saved.`,'#ffd84a');return;}
   if(k==='bs'){AUD.briefStyle=v;saveAudio();openDebug();return;}
+  if(k==='sv'){AUD.shipView=v;saveAudio();if(scene==='station')renderStation();openDebug();return;}
   if(k==='bprev'){if(scene!=='map'||!S.choices){toast('Open Debug from the map to preview.','#ffb547');return;}closeDebug();show('#sound',false);const ch=S.choices[carIdx]||S.choices[0];showBrief(ch);return;}
   if(k==='onb'){S.hintRuns=0;S.flags=S.flags||{};S.flags.lanes=false;persist();toast('First-run help reset: match hints for 3 runs, lane intro on the map.','#7ff3ff');return;}
   if(k==='tr'){S.attr={nerve:+v,rapport:+v,lore:+v};persist();openDebug();return;}
@@ -6050,7 +6063,7 @@ function updateStationFX(dt){
 /* ---- station screen ---- */
 const RM={sel:'shipyard',badges:{},pc:null,t:0,flash:{},rects:[],people:Array.from({length:40},(_,i)=>({d:i%4,x:Math.random(),v:(.03+Math.random()*.05)*(Math.random()<.5?-1:1)})),
   stars:Array.from({length:60},()=>({x:Math.random(),y:Math.random(),z:Math.random()})),ore:Array.from({length:5},(_,i)=>i/5)};
-function goStation(){if(document.body.classList.contains('terra')){G.terra=false;G.survey=false;skinTerra(false);}ensureStation();ensureGalaxy();scene='station';renderStation();only('#station');}
+function goStation(){if(SV.open){SV.open=false;SV.sel=null;SV.target=null;$('#station').classList.remove('sheet');}if(document.body.classList.contains('terra')){G.terra=false;G.survey=false;skinTerra(false);}ensureStation();ensureGalaxy();scene='station';renderStation();only('#station');}
 const ROOM_ICO={cargo:'station',comms:'signal',shipyard:'wrench',war:'cross',habitat:'person',refinery:'hexa',drone:'drone',tach:'tach'};
 const ROOM_NAV={comms:['radar','Planet upgrades & subsystems'],shipyard:['launch','Systems, subsystems & paint'],war:['bolt','Combo loadout'],habitat:['person','Crew deck · staffing'],drone:['drone','Drone payloads'],tach:['tach','Core tuning'],refinery:['hexa','Tach & alloy']};
 function habArrivals(L){
@@ -6070,7 +6083,7 @@ function renderStation(){{const t=$('#stTitle');if(t)t.textContent=shipName();}
     b.setAttribute('aria-selected',RM.sel===d.k?'true':'false');b.style.setProperty('--rc',d.col);
     b.innerHTML=`<i></i><span>${d.name.replace(' bay','').replace(' room','').replace(' deck','').replace('Refinery','Refine').replace('Shipyard','Yard').replace('Habitat','Hab').replace(' drive','').replace('Overdrive core','Core').replace('Cargo hold','Cargo')}</span><em>${L?'L'+L:'—'}${CREWED.includes(d.k)&&L?`<u style="background:${CREW_COL[crewState(d.k)]}"></u>`:''}</em>`;
     {const rn=RDY.by[d.k];if(rn){b.classList.add('ready');b.insertAdjacentHTML('beforeend',`<b class="rdy-n">${rn}</b>`);}}
-    b.onclick=()=>{RM.sel=d.k;sfx.tick();renderStation();};tabs.append(b);}
+    b.onclick=()=>{if(sv3On()){svSelect(d.k);return;}RM.sel=d.k;sfx.tick();renderStation();};tabs.append(b);}
   // room card
   const d=roomDef(RM.sel),L=rl(d.k),max=L>=d.max,cost=max?null:d.cost[L];
   const pips=Array.from({length:d.max},(_,j)=>`<i class="${j<L?'on':''}"></i>`).join('');
@@ -6099,6 +6112,10 @@ function renderStation(){{const t=$('#stTitle');if(t)t.textContent=shipName();}
   {const tc=$('#rcTile');if(tc)drawDroneTile(tc);}
   const ob=$('#rcOpen');if(ob)ob.onclick=()=>openRoom(d.k);if(d.k==='cargo')cargoBind();
   stationPane(d,L);
+  {const on=sv3On();$('#stCv').hidden=on;$('#svCv').hidden=!on;$('#station').classList.toggle('sv3',on);if(!on)$('#station').classList.remove('sheet');
+    if(on){const md=SV_MODS[d.k]||{};$('#svName').textContent=(md.name||d.name).toUpperCase();$('#svSub').textContent=`${d.name}${L?' · L'+L:' · not built'}`;
+      const bay=$('#hangar .bay')||$('#station .hg-body > .bay:not(.stbay)');const rp=$('#roomPane');
+      if(SV.open&&L&&d.panel&&rp&&!rp.hidden){if(bay&&bay.parentNode!==$('#station .hg-body'))$('#svHead').after(bay);}else if(bay&&bay.closest('#station'))$('#hangar').insertBefore(bay,$('#hangar .htabs'));}}
   const sl=$('#crewSl');if(sl){sl.oninput=()=>{const k=d.k,cur=stn.crew[k]||0,max=cur+crewIdle();let v=Math.min(+sl.value,max);sl.value=v;if(v!==cur){stn.crew[k]=v;if(v>cur)tone(600+v*25,.03,'triangle',.02);}paintCrew(d);};
     sl.onchange=()=>{persist();renderStation();};}
   const ca=$('#crewAuto');if(ca)ca.onclick=()=>{autoCrew();persist();sfx.buy();renderStation();};
@@ -6268,10 +6285,124 @@ function paintCrew(d){const k=d.k,stn=S.station,cap=crewCap(k),v=stn.crew[k]||0,
   $('#crewNote').innerHTML=st==='low'?`Below half crew this room works one level lower${L===1?' (offline)':''}.`:st==='peak'?`Full-crew bonus: <b>${PEAK[k]}</b>.`:`At full crew: <b>${PEAK[k]}</b>.`;}
 function autoCrew(){const stn=S.station;if(!stn.crew)stn.crew={};for(const k of CREWED)stn.crew[k]=0;let left=stn.pop;const built=CREWED.filter(k=>rl(k));
   while(left>0){const open=built.filter(k=>stn.crew[k]<crewCap(k));if(!open.length)break;open.sort((a,b)=>stn.crew[a]/crewCap(a)-stn.crew[b]/crewCap(b));stn.crew[open[0]]++;left--;}}
+/* ================= v166: 3D SHIP VIEW. The ship itself is the menu: every room is a module on the hull. =================
+   Built from the same pixel sprite as everywhere else (paint + upgrade parts), extruded into voxels and drawn
+   with the 2D canvas, so it keeps the pixel look and needs no 3D library. AUD.shipView='classic' brings back the cutaway. */
+const SV={yaw:-0.7,pitch:.55,drag:null,sel:null,target:null,open:false,t:0,idleAt:0,model:null,key:'',buf:null,hits:[],cy:0,sc:0};
+const sv3On=()=>AUD.shipView!=='classic'&&!TR;   // training lessons point at the cutaway, so they keep it
+// each room's module: label, anchor on the hull (x forward, y across, z up), and the view that shows it best
+const SV_MODS={
+  shipyard:{name:'Engines',a:[-11,0,0],yaw:-1.15},
+  tach:{name:'Reflector dish',a:[-4,0,4.5],yaw:-0.9},
+  habitat:{name:'Habitat',a:[0,0,3],yaw:-1.2},
+  war:{name:'War room',a:[4,0,3.5],yaw:-0.5},
+  comms:{name:'Sensor mast',a:[7,0,6],yaw:-0.3},
+  refinery:{name:'Refinery',a:[-3,-7.5,0],yaw:-2.3},
+  drone:{name:'Drone bay',a:[-3,7.5,0],yaw:-0.8},
+  cargo:{name:'Cargo',a:[-7,-3.5,0.5],yaw:-2.0},
+};
+function svModel(){
+  const key=JSON.stringify([S.paint,S.up,S.station&&S.station.rooms]);if(SV.model&&SV.key===key)return SV.model;
+  const spr=makeShip(S.paint,S.up),cx=spr.getContext('2d'),px=cx.getImageData(0,0,spr.width,spr.height).data,V=[];
+  const col=(r,g,b)=>'#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');
+  const add=(x,y,z,c,o={})=>V.push(Object.assign({x,y,z,c},o));
+  // hull: thick along the spine, thin at the wing tips
+  for(let y=0;y<spr.height;y++)for(let x=0;x<spr.width;x++){const i=(y*spr.width+x)*4;if(px[i+3]<128)continue;
+    const c=col(px[i],px[i+1],px[i+2]),X=x-11,Y=y-9,h=Math.abs(Y)<=1?2:Math.abs(Y)<=3?1:0;
+    for(let z=-h;z<=h;z++)add(X,Y,z,c);}
+  const rm=k=>rl(k),mods={};
+  const M=(k,fn)=>{const L=rm(k),ghost=!L,start=V.length;fn(L||1,ghost);for(let i=start;i<V.length;i++){V[i].k=k;if(ghost)V[i].ghost=1;}mods[k]={L};};
+  const metal='#56658a',dark='#2b3b5e';
+  // Shipyard: twin engine nacelles with live exhaust
+  M('shipyard',L=>{for(const y of[-2,2])for(let x=-12;x<=-9;x++)for(let z=-1;z<=1;z++)add(x,y,z,x===-12?'#3a4766':metal);
+    for(const y of[-2,2])for(let z=-1;z<=1;z++)add(-13,y,z,'#ff9640',{glow:'eng'});});
+  // Overdrive core: reflector dish on a stalk, glowing focus
+  M('tach',L=>{add(-4,0,3,dark);add(-4,0,4,dark);const r=2+Math.min(1,L-1);for(let a=0;a<16;a++){const u=a/16*6.283;add(-4+Math.round(Math.cos(u)*r),Math.round(Math.sin(u)*r),5,'#a6b6d0');}
+    for(let a=0;a<8;a++){const u=a/8*6.283;add(-4+Math.round(Math.cos(u)*(r-1)),Math.round(Math.sin(u)*(r-1)),4.5,'#7f8fb2');}add(-4,0,6,'#5ef0d0',{glow:'core'});});
+  // Habitat: a raised deck lined with lit windows (one row per level)
+  M('habitat',L=>{for(let x=-2;x<=2;x++)for(let y=-1;y<=1;y++){add(x,y,3,metal);for(let z=4;z<=3+Math.min(2,L);z++)add(x,y,z,(Math.abs(y)===1&&(x+z)%2===0)?'#ffd27a':metal,(Math.abs(y)===1&&(x+z)%2===0)?{glow:'win'}:{});}});
+  // War room: armoured bridge tower with red tactical lights
+  M('war',L=>{for(let x=3;x<=5;x++)for(let y=-1;y<=1;y++)for(let z=3;z<=4;z++)add(x,y,z,dark);for(let y=-1;y<=1;y++)add(6,y,4,'#ff6a7a',{glow:'red'});add(4,0,5,'#ff4d5e',{glow:'red'});});
+  // Sensors: tall mast with a green beacon and a crossbar array
+  M('comms',L=>{for(let z=3;z<=5+L;z++)add(7,0,z,'#a6b6d0');for(let y=-2;y<=2;y++)add(7,y,4+L,'#4da6ff');add(7,0,6+L,'#38e09b',{glow:'grn'});});
+  // Refinery: smelter pod on the port wing, orange vents
+  M('refinery',L=>{for(let x=-5;x<=-1;x++)for(let z=-1;z<=1;z++){add(x,-7,z,dark);add(x,-8,z,(z===0&&x%2)?'#ff9640':metal,(z===0&&x%2)?{glow:'eng'}:{});}add(-3,-8,2,'#ffb547',{glow:'eng'});});
+  // Drone bay: hangar pod on the starboard wing; drones orbit it
+  M('drone',L=>{for(let x=-5;x<=-1;x++)for(let z=-1;z<=1;z++){add(x,7,z,dark);add(x,8,z,x===-1?'#c792ff':metal);}for(let i=0;i<L;i++)add(-3,8,0,'#c792ff',{orbit:i});});
+  // Cargo: container stacks strapped either side of the spine
+  M('cargo',L=>{for(const y of[-4,4])for(let x=-8;x<=-6+L;x++)for(let z=-1;z<=0;z++)add(x,y,z,['#e6b86a','#c98a3a','#8fae5a'][(x+z+3)&1?0:1]);});
+  const occ=new Set();for(const v of V)if(v.orbit==null&&!v.ghost)occ.add(v.x+','+v.y+','+v.z);
+  for(const v of V){v.top=shadeHex(v.c,1.12);v.side=shadeHex(v.c,.62);v.cap=occ.has(v.x+','+v.y+','+(v.z+1));}
+  SV.model={V,mods,occ};SV.key=key;return SV.model;}
+const angDiff=(a,b)=>{let d=(a-b)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return d;};
+function drawShip3D(dt){
+  const cv=$('#svCv');if(!cv||cv.hidden)return;const W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
+  SV.t+=dt;const t=SV.t,now=performance.now();
+  // idle turn, or ease to the selected module
+  if(!SV.drag){if(SV.target!=null)SV.yaw+=angDiff(SV.target,SV.yaw)*Math.min(1,dt*3.5);else if(now>SV.idleAt)SV.yaw+=dt*.25;}
+  // visible area: above the slide-up panel when it is open
+  const body=$('#station .hg-body'),r=cv.getBoundingClientRect(),top=SV.open&&body?body.getBoundingClientRect().top:r.bottom,vis=Math.max(80,Math.min(r.height,top-r.top));
+  SV.cy+=((vis/2)-SV.cy)*Math.min(1,dt*5);
+  // low-res buffer for the pixel look
+  const P=3,bw=Math.ceil(W/P),bh=Math.ceil(H/P);if(!SV.buf||SV.buf.width!==bw||SV.buf.height!==bh){SV.buf=document.createElement('canvas');SV.buf.width=bw;SV.buf.height=bh;}
+  const b=SV.buf.getContext('2d');b.clearRect(0,0,bw,bh);
+  const m=svModel(),s=Math.max(2,Math.floor(Math.min(bw*.94/28,(vis/P)*.9/20))),cyw=Math.cos(SV.yaw),syw=Math.sin(SV.yaw),cp=Math.cos(SV.pitch),sp=Math.sin(SV.pitch),ox=bw/2,oy=SV.cy/P;
+  const ready=upgradeReady().by,hT=Math.max(1,Math.round(s*sp)),hS=Math.max(1,Math.round(s*cp)),vw=Math.ceil(s*Math.max(1,Math.abs(cyw)+Math.abs(syw))*.86);
+  const proj=(x,y,z)=>{const rx=x*cyw-y*syw,ry=x*syw+y*cyw;return[ox+rx*s,oy+(ry*sp-z*cp)*s,ry*cp+z*sp];};
+  const list=[];
+  for(const v of m.V){let{x,y,z}=v;if(v.orbit!=null){const u=t*1.6+v.orbit*2.1;x+=Math.cos(u)*3;y+=Math.sin(u)*2.2;z+=1.5+Math.sin(u*2)*.5;}
+    const[sx,sy,d]=proj(x,y,z);list.push([d,sx,sy,v]);}
+  list.sort((a,b)=>a[0]-b[0]);
+  for(const[d,sx,sy,v]of list){const sel=SV.sel&&v.k===SV.sel,rd=v.k&&ready[v.k];
+    if(v.ghost){b.globalAlpha=rd?.35+.25*Math.sin(t*4):.18;b.fillStyle=rd?'#ffd84a':roomDef(v.k).col;b.fillRect(Math.round(sx-s/2),Math.round(sy-hT/2),s,hT+hS);b.globalAlpha=1;continue;}
+    let top=v.top,side=v.side;
+    if(v.glow){const f=v.glow==='eng'?.7+.3*Math.sin(t*20+v.y):v.glow==='core'?.6+.4*Math.sin(t*3):v.glow==='grn'||v.glow==='red'?(Math.sin(t*4+v.x)>0?1:.5):.85+.15*Math.sin(t*1.3+v.x);top=shadeHex(v.c,.6+.6*f);side=shadeHex(v.c,.45+.45*f);}
+    const fx=Math.round(syw),fy=Math.round(cyw),hid=v.orbit==null&&(m.occ.has((v.x+fx)+','+(v.y+fy)+','+v.z)||(fx&&fy&&m.occ.has((v.x+fx)+','+v.y+','+v.z)&&m.occ.has(v.x+','+(v.y+fy)+','+v.z)));
+    if(!hid){b.fillStyle=side;b.fillRect(Math.round(sx-vw/2),Math.round(sy+hT/2),vw,hS);}if(!v.cap||v.orbit!=null){b.fillStyle=top;b.fillRect(Math.round(sx-vw/2),Math.round(sy-hT/2),vw,hT);}
+    if(sel||rd){b.globalAlpha=sel?.18+.12*Math.sin(t*5):.22+.2*Math.sin(t*4);b.fillStyle=sel?'#ffffff':'#ffd84a';b.fillRect(Math.round(sx-s/2),Math.round(sy-hT/2),s,hT+hS);b.globalAlpha=1;}}
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);c.imageSmoothingEnabled=false;
+  for(const st of RM.stars||[]){st.x-=dt*.003*(.3+st.z);if(st.x<0)st.x+=1;c.fillStyle=`rgba(200,215,255,${.15+st.z*.5})`;c.fillRect(Math.round(st.x*W),Math.round(st.y*H),1,1);}
+  c.drawImage(SV.buf,0,0,bw*P,bh*P);
+  // labels on the modules; the hit areas follow them
+  SV.hits=[];c.font='8px Silkscreen, monospace';c.textBaseline='middle';const placed=[];
+  const order=Object.keys(SV_MODS).map(k=>{const md=SV_MODS[k],[sx,sy,d]=proj(...md.a);return{k,md,X:sx*P,Y:sy*P,d};}).sort((a,b)=>b.d-a.d);
+  for(const{k,md,X,Y,d}of order){const L=rl(k),rd=ready[k],front=d>-1.5;SV.hits.push({k,x:X,y:Y,d});
+    if(SV.open?SV.sel!==k:(!front&&!rd))continue;
+    const txt=`${md.name.toUpperCase()}${L?' L'+L:' +'}`,tw=c.measureText(txt).width+10;let lx=Math.round(Math.min(W-tw-4,Math.max(4,X-tw/2))),ly=Math.round(Math.max(10,Y-20));
+    for(let g=0;g<6;g++){const hit=placed.find(p=>lx<p[0]+p[2]+3&&lx+tw+3>p[0]&&Math.abs(ly-p[1])<15);if(!hit)break;ly=hit[1]-16;}placed.push([lx,ly,tw]);
+    c.globalAlpha=front?1:.4;c.fillStyle='rgba(4,6,13,.82)';c.fillRect(lx,ly-7,tw,14);c.strokeStyle=rd?'#ffd84a':L?roomDef(k).col:'#56658a';c.lineWidth=1;c.strokeRect(lx+.5,ly-6.5,tw-1,13);
+    c.fillStyle=rd?'#ffd84a':L?'#e1e9f7':'#7f8fb2';c.textAlign='left';c.fillText(txt,lx+5,ly+.5);
+    if(rd){c.fillStyle='#ffd84a';c.beginPath();c.arc(lx+tw,ly-7,4+Math.sin(t*5),0,6.283);c.fill();}
+    c.strokeStyle=c.fillStyle=rd?'rgba(255,216,74,.6)':'rgba(127,243,255,.35)';c.beginPath();c.moveTo(X,ly+7);c.lineTo(X,Y-3);c.stroke();c.globalAlpha=1;}
+  if(!SV.open){c.textAlign='center';c.fillStyle='rgba(159,176,216,.7)';c.fillText('DRAG TO TURN · TAP A MODULE',W/2,H-10);}
+}
+function svSelect(k,dir){SV.sel=k;const md=SV_MODS[k];SV.target=md?md.yaw:null;SV.open=true;RM.sel=k;sfx.tick();
+  const st=$('#station');st.classList.add('sheet');renderStation();
+  const body=$('#station .hg-body');if(body){body.scrollTop=0;if(dir){body.classList.remove('sl-l','sl-r');void body.offsetWidth;body.classList.add(dir>0?'sl-l':'sl-r');}}}
+function svClose(){SV.open=false;SV.sel=null;SV.target=null;SV.idleAt=performance.now()+1500;$('#station').classList.remove('sheet');panesHome();sfx.tick();}
+function svStep(dir){const ks=ROOMS.map(d=>d.k),i=ks.indexOf(SV.sel||RM.sel);svSelect(ks[(i+dir+ks.length)%ks.length],dir);}
+(()=>{const cv=$('#svCv');if(!cv)return;
+  cv.addEventListener('pointerdown',e=>{SV.drag={x:e.clientX,y:e.clientY,yaw:SV.yaw,pitch:SV.pitch,moved:false};try{cv.setPointerCapture(e.pointerId);}catch(_){}});
+  cv.addEventListener('pointermove',e=>{const d=SV.drag;if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.abs(dx)+Math.abs(dy)>7)d.moved=true;
+    if(d.moved){SV.target=null;SV.yaw=d.yaw+dx*.012;SV.pitch=clamp(d.pitch+dy*.005,.2,1.05);}});
+  const up=e=>{const d=SV.drag;SV.drag=null;if(!d)return;SV.idleAt=performance.now()+2500;
+    if(!d.moved){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=null,bd=1e9;
+      for(const h of SV.hits){const dd=Math.hypot(h.x-x,h.y-y)-(h.d>-2?6:0);if(dd<bd){bd=dd;best=h;}}
+      if(best&&bd<46)svSelect(best.k);else if(SV.open)svClose();}
+    else if(SV.sel){const md=SV_MODS[SV.sel];SV.target=md?md.yaw:null;}};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',()=>{SV.drag=null;});})();
+$('#svClose').onclick=svClose;$('#svPrev').onclick=()=>svStep(-1);$('#svNext').onclick=()=>svStep(1);
+// swipe the panel sideways to step between modules
+(()=>{const body=$('#station .hg-body');if(!body)return;let sw=null;
+  body.addEventListener('touchstart',e=>{if(!SV.open||e.touches.length!==1)return;sw={x:e.touches[0].clientX,y:e.touches[0].clientY};},{passive:true});
+  body.addEventListener('touchend',e=>{if(!sw)return;const t=e.changedTouches[0],dx=t.clientX-sw.x,dy=t.clientY-sw.y;sw=null;
+    if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.6&&!e.target.closest('input,.slider,[type=range],.cd-row'))svStep(dx<0?1:-1);},{passive:true});})();
+
 /* v164: "the room is the menu". The selected room's own panel (Shipyard = ship systems, War room = combos...) is shown right on the ship screen,
    so upgrading is Ship → room → buy. The hangar screen remains for the captain's quarters. */
 let RS_BUSY=false;
-function panesHome(){const home=$('#hangar .hg-body');if(!home)return;{const sl=$('#slots');if(sl)sl.hidden=true;}const rp=$('#roomPane');if(rp)[...rp.querySelectorAll(':scope>.hpane')].forEach(n=>home.append(n));}
+function panesHome(){const home=$('#hangar .hg-body');if(!home)return;{const bay=$('#station .hg-body > .bay');if(bay)$('#hangar').insertBefore(bay,$('#hangar .htabs'));}{const sl=$('#slots');if(sl)sl.hidden=true;}const rp=$('#roomPane');if(rp)[...rp.querySelectorAll(':scope>.hpane')].forEach(n=>home.append(n));}
 function stationPane(d,L){const rp=$('#roomPane');if(!rp)return;const panel=L&&d.panel&&!(d.k==='tach'&&!(S.gal&&S.gal.cons))?d.panel:null;
   const cur=rp.querySelector(':scope>.hpane');if(cur&&(!panel||cur.dataset.p!==panel))panesHome();
   if(!panel){rp.hidden=true;return;}
@@ -6281,7 +6412,7 @@ function stationPane(d,L){const rp=$('#roomPane');if(!rp)return;const panel=L&&d
   hd.querySelector('#rpRoom').onclick=()=>{sfx.tick();$('#roomCard').scrollIntoView({block:'start',behavior:'smooth'});};
   if(pane.parentNode!==rp)rp.append(pane);
   rp.hidden=false;rp.style.setProperty('--rc',d.col);H.tab=panel;H.room=d.k;H.intro=false;RS_BUSY=true;try{_renderHangarRaw();}finally{RS_BUSY=false;}
-  {const sl=$('#slots');if(sl)sl.hidden=panel!=='combos';}   /* the hangar picks slots on its bay art; here they are buttons */
+  {const sl=$('#slots');if(sl)sl.hidden=panel!=='combos'||(sv3On()&&SV.open);}   /* the hangar picks slots on its bay art; here they are buttons */
   const ob=$('#rcOpenBox');if(ob)ob.innerHTML='';}
 function openRoom(k){if(scene==='station'&&roomDef(k)&&roomDef(k).panel&&!(k==='tach'&&!(S.gal&&S.gal.cons))){RM.sel=k;sfx.tick();renderStation();const rp=$('#roomPane');if(rp&&!rp.hidden)rp.scrollIntoView({block:'start',behavior:'smooth'});return;}
   if(k!=='tach'||(S.gal&&S.gal.cons)){const d=roomDef(k);if(d&&d.panel&&rl(k)){RM.sel=k;goStation();return;}}
@@ -7182,7 +7313,7 @@ function drawDangerHUD(c,CW,CH,t){
 }
 
 /* ================= FLIGHT REPORT (dev) ================= */
-const BUILD='v165.1-starless';
+const BUILD='v166-starless';
 // brand: every visible name comes from GAME_NAME (title tags in the head are the only other copy)
 document.title=GAME_NAME;document.querySelectorAll('[data-gn]').forEach(e=>e.textContent=GAME_NAME);{const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=GAME_NAME;}
 function newReport(){return{spawn:{asteroid:0,enemy:0,planet:0,well:0,gunship:0,attack:0,pod:0},
@@ -8010,7 +8141,7 @@ function frame(now){
     if(TR&&scene!=='game'){TR.t+=dt;trPoll();trPaintRings();}
     if(scene==='map'){drawChart(SP.t);drawWidgetScan(SP.t);}
     if(scene==='hangar')drawBay(dt);
-    if(scene==='station')drawStation(dt);
+    if(scene==='station'){if(sv3On())drawShip3D(dt);else drawStation(dt);if(SV.open&&$('#station .hg-body > .bay'))drawBay(dt);}
     if(WARP)drawWarp(dt);
     drawTach(dt);
     drawBrief(dt);drawAnomaly(dt);

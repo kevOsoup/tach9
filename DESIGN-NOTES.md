@@ -173,3 +173,10 @@ Terraform is greyed out until the system has at least one cleared run and enough
 - Crew deck note trimmed to one line.
 - **v165.1:** combo slot picking restored on the Ship screen (the hangar chose slots by tapping its bay art, which the inline panel doesn't have; the existing hidden `#slots` buttons are shown inside the War room panel, 4 across). Swap demo's charge gauge is now horizontal, like the real system bars.
 - Hangar screen, `drawBay` art (ship bay preview, combo slot art, room bay labels) and the room-card Open button code are untouched and still reachable via `goHangar()`; only room navigation stopped routing there.
+
+## v166 — 3D ship view (prototype, tester branch)
+- The Ship screen shows the ship as a slowly turning voxel model built from the same pixel sprite (`makeShip`), so paint and upgrade parts carry over. Drawn on the 2D canvas into a low-res buffer (no 3D library). Drag to turn and tilt; it idles, and snaps to face a module when one is picked.
+- **Every room is a module on the hull:** Shipyard = twin engine nacelles with live exhaust; Overdrive core = reflector dish with a glowing focus; Habitat = raised deck with lit windows (rows grow with level); War room = bridge tower with red lights; Sensors = mast with crossbar array and green beacon; Refinery = smelter pod on the port wing; Drone bay = hangar pod with orbiting drones (one per level); Cargo = container stacks. Unbuilt rooms are faint ghosts ("+" label); anything affordable glows gold.
+- Tapping a module (or a room chip) slides up a panel: header with ‹ module › and ✕, the room's old bay art on top (ship bay, combo slot art, forge, scopes, crew deck), then the room's controls and its level card. Swipe the panel sideways or use the arrows to step through modules; the ship turns to each.
+- Debug → Tools → SHIP VIEW switches between the 3D ship and the old cutaway (`AUD.shipView='classic'`). Training lessons always use the cutaway.
+- Known rough edges: labels can still crowd at some angles; voxel shading is simple; the module art is first-pass.
