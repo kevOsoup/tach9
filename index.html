@@ -268,7 +268,7 @@ button:disabled{cursor:default}
 .rc-open{background:transparent;color:var(--rc);box-shadow:inset 0 0 0 2px var(--rc),0 0 18px color-mix(in srgb,var(--rc) 25%,transparent);font-size:13px;padding:13px 12px;display:flex;justify-content:center;gap:10px}
 .rc-open span{font-size:18px;line-height:.8}
 #rcOpenBox:not(:empty){margin-bottom:10px}#rcOpenBox .rc-open{width:100%}
-.room-pane{margin-bottom:12px;padding:10px;border-radius:14px;border:1px solid color-mix(in srgb,var(--rc,#7ff3ff) 45%,transparent);background:rgba(10,16,32,.55)}.room-pane[hidden]{display:none}.rp-head{display:flex;align-items:center;gap:10px;margin:0 2px 10px;font:400 11px var(--f-display);letter-spacing:.12em;color:var(--rc,#7ff3ff)}.rp-head .linkbtn{margin-left:auto;font-size:12px}.rp-lv{color:#9fb0d8;font-size:9px}.room-pane .hpane{gap:10px}
+.room-pane{margin-bottom:12px;padding:10px;border-radius:14px;border:1px solid color-mix(in srgb,var(--rc,#7ff3ff) 45%,transparent);background:rgba(10,16,32,.55)}.room-pane[hidden]{display:none}.room-pane .slots{grid-template-columns:repeat(4,minmax(0,1fr))}.room-pane .slot .eff{font-size:10px}.rp-head{display:flex;align-items:center;gap:10px;margin:0 2px 10px;font:400 11px var(--f-display);letter-spacing:.12em;color:var(--rc,#7ff3ff)}.rp-head .linkbtn{margin-left:auto;font-size:12px}.rp-lv{color:#9fb0d8;font-size:9px}.room-pane .hpane{gap:10px}
 .rc-open{align-items:center;justify-content:flex-start}.rc-open b{flex:1;text-align:left;font-weight:400}.nav-i svg{width:22px;height:22px;display:block}
 .rc-up{border:1px solid color-mix(in srgb,var(--rc) 45%,#1e2c4a);border-radius:12px;background:#0b1324;padding:10px;display:flex;flex-direction:column;gap:10px}
 .up-row{display:grid;grid-template-columns:30px 1fr 18px 1fr;align-items:center;gap:8px}
@@ -967,7 +967,7 @@ i.od-g{font-style:normal;width:30px;text-align:center;flex:none;font-size:20px;l
       <div class="hpane" data-p="crew" hidden><div id="crewBody"></div></div>
       <div class="hpane" data-p="drones" hidden><div id="dronesBody" class="sec-b"></div></div>
       <div class="hpane" data-p="combos" hidden>
-        <p class="hg-note">Each slot fires its perk automatically when you land a chain that size. Tap a slot above, then equip a perk for it below.</p>
+        <p class="hg-note">Each slot fires its perk when you land a chain that size. Pick a slot, then equip a perk below.</p>
         <div class="slots" id="slots" hidden></div>
         <div class="hg-label" id="slotHint"></div>
         <div class="upgrades" id="perkShop"></div>
@@ -5716,12 +5716,13 @@ function coDemoDraw(c,kind,t,W,H){
       c.beginPath();c.roundRect(x-s/2,y-s/2,s,s,5);c.fill();c.stroke();if(ICONS[i])c.drawImage(ICONS[i],x-s*.32,y-s*.32,s*.64,s*.64);c.globalAlpha=1;},
     ease=u=>u<0?0:u>1?1:u*u*(3-2*u);
   if(kind==='swap'){ // three in a row: swap the odd one in, flash, charge the gauge
-    const row=[0,0,2,0,1],x0=W/2-2*(T+6),y=H/2;const sw=ease((t-.5)/.45),gone=t>1.2&&t<2.6;
+    const row=[0,0,2,0,1],x0=W/2-2*(T+6),y=H*.4;const sw=ease((t-.5)/.45),gone=t>1.2&&t<2.6;
     row.forEach((k,i)=>{let x=x0+i*(T+6),kk=k;if(i===2)x+= (T+6)*sw;if(i===3){x-=(T+6)*sw;}
       const inMatch=(i<=1||i===3);if(gone&&inMatch){const f=1-ease((t-1.2)/.4);tile(kk,x,y,f,1+.3*(1-f));}else tile(kk,x,y);});
     // finger
     if(t<1.1){const fx=x0+2*(T+6)+(T+6)*sw,fy=y+T*.6;c.fillStyle='rgba(255,255,255,.85)';c.beginPath();c.arc(fx,fy,5,0,6.283);c.fill();}
-    const g=ease((t-1.3)/.8);c.fillStyle='rgba(255,255,255,.08)';c.fillRect(W-38,8,10,H-16);c.fillStyle=TYPES[0].color;c.fillRect(W-38,H-8-(H-16)*g,10,(H-16)*g);
+    const g=ease((t-1.3)/.8),bx=x0-T/2+14,bw=4*(T+6)+T-14,by=H-9;if(ICONS[0])c.drawImage(ICONS[0],x0-T/2,by-4,10,10);   // horizontal, like the real system gauges
+    c.fillStyle='rgba(255,255,255,.08)';c.fillRect(bx,by-1,bw,6);c.fillStyle=TYPES[0].color;c.fillRect(bx,by-1,bw*g,6);
     return;}
   if(kind==='loop'){ // a Starline loop: trace the ring, then everything inside clears
     const cols=5,rows=3,tz=Math.min(22,(H-8)/rows-3),gx=W/2-(cols-1)*(tz+4)/2,gy=H/2-(rows-1)*(tz+4)/2,P=(i,j)=>[gx+i*(tz+4),gy+j*(tz+4)];
@@ -6270,7 +6271,7 @@ function autoCrew(){const stn=S.station;if(!stn.crew)stn.crew={};for(const k of 
 /* v164: "the room is the menu". The selected room's own panel (Shipyard = ship systems, War room = combos...) is shown right on the ship screen,
    so upgrading is Ship → room → buy. The hangar screen remains for the captain's quarters. */
 let RS_BUSY=false;
-function panesHome(){const home=$('#hangar .hg-body');if(!home)return;const rp=$('#roomPane');if(rp)[...rp.querySelectorAll(':scope>.hpane')].forEach(n=>home.append(n));}
+function panesHome(){const home=$('#hangar .hg-body');if(!home)return;{const sl=$('#slots');if(sl)sl.hidden=true;}const rp=$('#roomPane');if(rp)[...rp.querySelectorAll(':scope>.hpane')].forEach(n=>home.append(n));}
 function stationPane(d,L){const rp=$('#roomPane');if(!rp)return;const panel=L&&d.panel&&!(d.k==='tach'&&!(S.gal&&S.gal.cons))?d.panel:null;
   const cur=rp.querySelector(':scope>.hpane');if(cur&&(!panel||cur.dataset.p!==panel))panesHome();
   if(!panel){rp.hidden=true;return;}
@@ -6280,6 +6281,7 @@ function stationPane(d,L){const rp=$('#roomPane');if(!rp)return;const panel=L&&d
   hd.querySelector('#rpRoom').onclick=()=>{sfx.tick();$('#roomCard').scrollIntoView({block:'start',behavior:'smooth'});};
   if(pane.parentNode!==rp)rp.append(pane);
   rp.hidden=false;rp.style.setProperty('--rc',d.col);H.tab=panel;H.room=d.k;H.intro=false;RS_BUSY=true;try{_renderHangarRaw();}finally{RS_BUSY=false;}
+  {const sl=$('#slots');if(sl)sl.hidden=panel!=='combos';}   /* the hangar picks slots on its bay art; here they are buttons */
   const ob=$('#rcOpenBox');if(ob)ob.innerHTML='';}
 function openRoom(k){if(scene==='station'&&roomDef(k)&&roomDef(k).panel&&!(k==='tach'&&!(S.gal&&S.gal.cons))){RM.sel=k;sfx.tick();renderStation();const rp=$('#roomPane');if(rp&&!rp.hidden)rp.scrollIntoView({block:'start',behavior:'smooth'});return;}
   if(k!=='tach'||(S.gal&&S.gal.cons)){const d=roomDef(k);if(d&&d.panel&&rl(k)){RM.sel=k;goStation();return;}}
@@ -7180,7 +7182,7 @@ function drawDangerHUD(c,CW,CH,t){
 }
 
 /* ================= FLIGHT REPORT (dev) ================= */
-const BUILD='v165-starless';
+const BUILD='v165.1-starless';
 // brand: every visible name comes from GAME_NAME (title tags in the head are the only other copy)
 document.title=GAME_NAME;document.querySelectorAll('[data-gn]').forEach(e=>e.textContent=GAME_NAME);{const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=GAME_NAME;}
 function newReport(){return{spawn:{asteroid:0,enemy:0,planet:0,well:0,gunship:0,attack:0,pod:0},

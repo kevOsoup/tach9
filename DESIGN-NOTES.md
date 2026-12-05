@@ -171,3 +171,5 @@ Terraform is greyed out until the system has at least one cleared run and enough
   - `openRoom()` from the map (e.g. Sensors button) now lands on the Ship screen with that room selected. The hangar screen remains for Captain's quarters.
   - Training "Ship upgrades" lesson updated (tap Yard instead of Open → hangar).
 - Crew deck note trimmed to one line.
+- **v165.1:** combo slot picking restored on the Ship screen (the hangar chose slots by tapping its bay art, which the inline panel doesn't have; the existing hidden `#slots` buttons are shown inside the War room panel, 4 across). Swap demo's charge gauge is now horizontal, like the real system bars.
+- Hangar screen, `drawBay` art (ship bay preview, combo slot art, room bay labels) and the room-card Open button code are untouched and still reachable via `goHangar()`; only room navigation stopped routing there.
