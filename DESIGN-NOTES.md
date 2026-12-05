@@ -163,3 +163,11 @@ Terraform is greyed out until the system has at least one cleared run and enough
 - **Phase 3 text:** every captain tip rewritten to one or two short sentences; four tips now carry a looping mini-demo (swap, Starline loop, contact, upgrade). Room descriptions, run-type notes, first objective and several briefing info tips cut to one line each. Copy describes what things *do*, not where menus are, so it survives a navigation redesign.
 - **iOS audio:** resume whenever the context is not running (iOS reports `interrupted`), on any tap, with rejections caught. Fixes "Failed to start the audio device" and silent sessions after app switching.
 - Navigation proposal (not built): "the room is the menu" — tapping a room opens a sheet with that room's real contents (Shipyard = the four system rows), with the room's own level-up as one row on top. Removes the room card + hangar hop.
+
+## v165 — Visual constellation readout + "the room is the menu"
+- **Constellation readout** (first time at each constellation) is now visual: an animated route from your star to the Exodus Gate with the ship flying it and the terraform seal slots, plus numbered steps each with a looping mini-demo (match 3 → reach the jump point → terraform N worlds; later constellations: terraform + upgrade first). One line of pilot text.
+- **Upgrade navigation, one layer removed.** Selecting a room on the Ship screen shows that room's real panel inline (Shipyard = ship system rows with buy buttons, War room = combo loadout, Habitat = crew deck, Sensors, Refinery, Drones, Core). The room's own level-up card sits below it, reachable via "Room level ↓". Upgrading weapons is now Ship → Yard (default) → buy.
+  - Implementation: hangar `.hpane` nodes are moved into `#roomPane` (`stationPane`) and moved back (`panesHome`) when the hangar opens. `renderHangar` re-renders the Ship screen when called from there (guarded by `RS_BUSY`).
+  - `openRoom()` from the map (e.g. Sensors button) now lands on the Ship screen with that room selected. The hangar screen remains for Captain's quarters.
+  - Training "Ship upgrades" lesson updated (tap Yard instead of Open → hangar).
+- Crew deck note trimmed to one line.

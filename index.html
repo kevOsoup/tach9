@@ -268,6 +268,7 @@ button:disabled{cursor:default}
 .rc-open{background:transparent;color:var(--rc);box-shadow:inset 0 0 0 2px var(--rc),0 0 18px color-mix(in srgb,var(--rc) 25%,transparent);font-size:13px;padding:13px 12px;display:flex;justify-content:center;gap:10px}
 .rc-open span{font-size:18px;line-height:.8}
 #rcOpenBox:not(:empty){margin-bottom:10px}#rcOpenBox .rc-open{width:100%}
+.room-pane{margin-bottom:12px;padding:10px;border-radius:14px;border:1px solid color-mix(in srgb,var(--rc,#7ff3ff) 45%,transparent);background:rgba(10,16,32,.55)}.room-pane[hidden]{display:none}.rp-head{display:flex;align-items:center;gap:10px;margin:0 2px 10px;font:400 11px var(--f-display);letter-spacing:.12em;color:var(--rc,#7ff3ff)}.rp-head .linkbtn{margin-left:auto;font-size:12px}.rp-lv{color:#9fb0d8;font-size:9px}.room-pane .hpane{gap:10px}
 .rc-open{align-items:center;justify-content:flex-start}.rc-open b{flex:1;text-align:left;font-weight:400}.nav-i svg{width:22px;height:22px;display:block}
 .rc-up{border:1px solid color-mix(in srgb,var(--rc) 45%,#1e2c4a);border-radius:12px;background:#0b1324;padding:10px;display:flex;flex-direction:column;gap:10px}
 .up-row{display:grid;grid-template-columns:30px 1fr 18px 1fr;align-items:center;gap:8px}
@@ -563,6 +564,11 @@ body.terra .engineering{box-shadow:inset 0 0 36px var(--tfg,transparent),0 0 0 1
 .br-pilot p{margin:4px 0 0;font-size:12.5px;line-height:1.4;color:#d5dff2}
 .br-pilot.c p{margin-top:2px;font-size:12px;color:#aebbd6}
 .br-new{margin:0}.br-new li{align-items:flex-start}.br-new i{color:#7ff3ff}
+.rd-route{display:block;width:100%;height:92px;margin:10px 0 6px;border-radius:10px;background:rgba(127,243,255,.04);border:1px solid rgba(127,243,255,.14)}
+.rd-steps{display:grid;gap:6px}
+.rd-step{display:grid;grid-template-columns:1fr;gap:4px;padding:6px;border-radius:10px;background:rgba(255,255,255,.03)}
+.rd-demo{display:block;width:100%;height:56px;border-radius:8px;background:rgba(127,243,255,.05)}
+.rd-step b{font:600 14px/1.3 Oxanium,sans-serif;color:#e1e9f7}.rd-step b i{font-style:normal;display:inline-block;width:18px;height:18px;margin-right:6px;border-radius:9px;background:#ffb547;color:#1b1206;text-align:center;font:700 11px/18px Oxanium,sans-serif}
 .brcard{overflow-x:hidden!important;overflow-y:auto!important;max-height:100%}
 .rc-lock{opacity:.85}
 /* ---------- debrief ---------- */
@@ -908,6 +914,7 @@ i.od-g{font-style:normal;width:30px;text-align:center;flex:none;font-size:20px;l
     <div class="rtabs" id="rtabs" role="tablist" aria-label="Ship rooms"></div>
     <div class="hg-body scroll">
       <div id="rcOpenBox"></div>
+      <div id="roomPane" class="room-pane"></div>
       <div class="room-card" id="roomCard"></div>
     </div>
   </section>
@@ -5393,11 +5400,30 @@ async function tachReport(){
   await new Promise(r=>setTimeout(r,order.length*300+900));
   MAP.rv0=0;MAP.rvOrder=null;if(sw)sw.style.visibility='';
   const nm=(captainName()||'Pilot').toUpperCase(),need=terraNeed(g),gname=g.stars[g.gate].name,first=g.num===1;
-  const news=first?['Swap any two tiles in the same row or column to match 3 or more. Each colour charges one ship system.','Launch a run at a system. Reaching its jump point earns credits and unlocks the next run type.',`Park at a cleared star and press Terraform. Terraform ${need} worlds to unseal the Exodus Gate.`]
-    :[`${need} worlds to terraform before the Exodus Gate unseals.`,'Run type sets how each system fights, and how much it pays.'];
-  const pr=askConfirm(`CONSTELLATION · ${g.cons.name.toUpperCase()}`,`<div class="br-pilot"><canvas id="rdPc" class="pix"></canvas><div><span>${nm} · PILOT READOUT</span><p>${first?'Welcome aboard. ':''}This is <b>${g.cons.name}</b>: ${g.stars.length} stars in a line, and the Exodus Gate waits at <b>${gname}</b>. Cross it, and the next constellation opens.</p></div></div><ul class="br-ul br-new">${news.map(t=>`<li><i>▸</i>${t}</li>`).join('')}</ul>`,'Understood');
-  {const c=$('#rdPc');if(c)drawPortrait(c,S.pilot);}$('#cfNo').style.display='none';
+  /* v164: the readout shows the route and the three moves instead of describing them */
+  const steps=first?[['swap','Match 3 to charge your systems'],['run','Reach the jump point, earn credits'],['terra',`Terraform ${need} worlds to open the Gate`]]
+    :[['terra',`Terraform ${need} worlds to open the Gate`],['upgrade','Upgrade first: threat is higher here']];
+  const pr=askConfirm(`CONSTELLATION · ${g.cons.name.toUpperCase()}`,`<div class="br-pilot"><canvas id="rdPc" class="pix"></canvas><div><span>${nm} · PILOT READOUT</span><p>${first?'Welcome aboard. ':''}This is <b>${g.cons.name}</b>. Reach the Exodus Gate at <b>${gname}</b>.</p></div></div>
+    <canvas id="rdRoute" class="rd-route"></canvas>
+    <div class="rd-steps">${steps.map(([k,t],i)=>`<div class="rd-step"><canvas class="rd-demo" data-k="${k}"></canvas><b><i>${i+1}</i>${t}</b></div>`).join('')}</div>`,'Understood');
+  {const c=$('#rdPc');if(c)drawPortrait(c,S.pilot);}$('#cfNo').style.display='none';rdAnimate(order,need);
   await pr;$('#cfNo').style.display='';READOUT=false;setTimeout(coachMap,350);}
+function rdAnimate(order,need){const g=S.gal,t0=performance.now();const route=$('#rdRoute');
+  const path=[];{let cur=g.at;const seen=new Set([cur]);path.push(cur);while(cur!==g.gate){const nx=g.stars[cur].links.filter(j=>!seen.has(j)).sort((a,b)=>Math.abs(g.stars[a].x-g.stars[g.gate].x)-Math.abs(g.stars[b].x-g.stars[g.gate].x))[0];if(nx===undefined)break;seen.add(nx);path.push(nx);cur=nx;}}
+  const fit=cv=>{const W=cv.clientWidth,H=cv.clientHeight;if(!W)return null;if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);c.imageSmoothingEnabled=false;return[c,W,H];};
+  const loop=now=>{if(!route||!route.isConnected||$('#confirm')&&$('#confirm').classList.contains('off'))return;const t=(now-t0)/1000;
+    const f=fit(route);if(f){const[c,W,H]=f,n=path.length,px=i=>24+i*(W-48)/Math.max(1,n-1),py=i=>H*.52+Math.sin(i*1.7)*H*.14;
+      c.strokeStyle='rgba(127,243,255,.35)';c.lineWidth=2;c.setLineDash([4,4]);c.beginPath();path.forEach((_,i)=>i?c.lineTo(px(i),py(i)):c.moveTo(px(i),py(i)));c.stroke();c.setLineDash([]);
+      const u=(t*.25)%1,seg=u*(n-1),k=Math.min(n-2,Math.floor(seg)),fr=seg-k;
+      path.forEach((id,i)=>{const x=px(i),y=py(i),gate=id===g.gate;if(gate){const p=(Math.sin(t*3)+1)/2;c.strokeStyle=`rgba(255,216,74,${.5+.5*p})`;c.lineWidth=2;c.beginPath();c.arc(x,y,9+p*2,0,6.283);c.stroke();c.fillStyle='#ffd84a';c.beginPath();c.arc(x,y,4,0,6.283);c.fill();}
+        else{c.fillStyle=i===0?'#ffb547':'#e1e9f7';c.fillRect(x-2,y-2,4,4);}});
+      if(SHIP&&n>1){const x=px(k)+(px(k+1)-px(k))*fr,y=py(k)+(py(k+1)-py(k))*fr;c.drawImage(SHIP,x-14,y-17,28,17);}
+      c.font='8px Silkscreen, monospace';c.textBaseline='top';c.fillStyle='#ffb547';c.textAlign='left';c.fillText(g.stars[path[0]].name.toUpperCase(),6,H-11);
+      c.fillStyle='#ffd84a';c.textAlign='right';c.fillText('GATE · '+g.stars[g.gate].name.toUpperCase(),W-6,H-11);
+      // terraform slots: the seal on the gate
+      c.textAlign='right';c.fillStyle='#bdf7dc';c.fillText('SEAL',W-6-need*16-4,4);for(let i=0;i<need;i++){const x=W-14-i*16,y=8,on=(t%4)>1.5+i*.8;c.fillStyle=on?'#38e09b':'rgba(56,224,155,.15)';c.beginPath();c.arc(x,y,5,0,6.283);c.fill();c.strokeStyle='#38e09b';c.lineWidth=1;c.stroke();}}
+    document.querySelectorAll('.rd-demo').forEach(cv=>{const f2=fit(cv);if(f2)coDemoDraw(f2[0],cv.dataset.k,((now-t0)/1000)%3.2,f2[1],f2[2]);});
+    requestAnimationFrame(loop);};requestAnimationFrame(loop);}
 const _renderMap2=renderMap;renderMap=function(...a){const r=_renderMap2.apply(this,a);setTimeout(tachReport,300);return r;};
 const tachNow=()=>S.gal?Math.max(0,S.gal.num-1):0;   // the Tach you have reached; galaxy N is where you attempt Tach N
 const TACH_REELS=[
@@ -5712,6 +5738,18 @@ function coDemoDraw(c,kind,t,W,H){
     if(!pop){c.fillStyle='#ff6a7a';c.beginPath();c.moveTo(x-15,y);c.lineTo(x+12,y-12);c.lineTo(x+12,y+12);c.closePath();c.fill();
       [0,1].forEach(k=>{const by=y+18+k*9;if(ICONS[k])c.drawImage(ICONS[k],x-34,by-3,9,9);c.fillStyle='rgba(255,255,255,.12)';c.fillRect(x-22,by,44,6);c.fillStyle=TYPES[k].color;c.fillRect(x-22,by,44*fill,6);});}
     else{const f=(t-2.2)/.6;c.fillStyle=`rgba(255,216,74,${Math.max(0,1-f)})`;for(let k=0;k<10;k++){const a=k*.63;c.fillRect(x+Math.cos(a)*f*30,y+Math.sin(a)*f*30,3,3);}}
+    return;}
+  if(kind==='run'){ // fly to the jump point, credits pop
+    const u=ease(t/2.0),x=12+u*(W-60),y=H/2;c.strokeStyle='rgba(255,216,74,.7)';c.lineWidth=2;c.beginPath();c.arc(W-22,y,12+Math.sin(t*5),0,6.283);c.stroke();
+    for(let i=0;i<6;i++){c.fillStyle='rgba(225,233,247,.5)';c.fillRect((W-((t*60+i*37)%W)),8+i*((H-16)/6),2,1);}
+    if(SHIP)c.drawImage(SHIP,x,y-9,30,18);
+    if(t>2.0){const f=(t-2)/1.2;c.globalAlpha=Math.max(0,1-f);c.fillStyle='#ff7ad9';c.font='700 12px Oxanium, sans-serif';c.textAlign='center';c.fillText('+ CREDITS',W-56,y-14-f*8);c.globalAlpha=1;}
+    return;}
+  if(kind==='terra'){ // a grey world turns living while the bar fills
+    const fill=ease((t-.2)/2.2),cx=34,cy=H/2,r=Math.min(20,H/2-6);c.fillStyle='#4a4f5c';c.beginPath();c.arc(cx,cy,r,0,6.283);c.fill();
+    c.save();c.beginPath();c.arc(cx,cy,r,0,6.283);c.clip();c.fillStyle='#2f7fd6';c.globalAlpha=fill;c.fillRect(cx-r,cy-r,r*2,r*2);c.fillStyle='#38e09b';for(let k=0;k<5;k++)c.fillRect(cx-r+((k*13+t*8)%(r*2)),cy-r+k*8,10,5);c.restore();c.globalAlpha=1;
+    const bx=cx+r+12,bw=W-bx-12;c.fillStyle='rgba(255,255,255,.1)';c.fillRect(bx,cy-4,bw,8);c.fillStyle='#38e09b';c.fillRect(bx,cy-4,bw*fill,8);
+    ['#ff6a7a','#4da6ff','#38e09b','#ff9640','#bdf7dc'].forEach((col,k)=>{c.fillStyle=col;c.globalAlpha=.35+.65*((t*3+k)%2>1?1:0);c.fillRect(bx+k*12,cy+9,8,8);});c.globalAlpha=1;
     return;}
   if(kind==='upgrade'){ // four system rows; pips fill gold one by one
     for(let i=0;i<4;i++){const y=8+i*((H-16)/4)+((H-16)/8),x=W/2-70;if(ICONS[i])c.drawImage(ICONS[i],x,y-7,14,14);
@@ -6059,6 +6097,7 @@ function renderStation(){{const t=$('#stTitle');if(t)t.textContent=shipName();}
     stn.alloy-=a;S.bucks-=cr;stn.pop-=cw;crewSync();stn.rooms[d.k]++;crewSync();if(CREWED.includes(d.k)){stn.crew[d.k]=Math.min(crewCap(d.k),(stn.crew[d.k]||0)+crewIdle());crewSync();}RM.flash[d.k]=1;if(d.k==='comms')revealAround(S.gal);persist();sfx.buy();renderStation();};
   {const tc=$('#rcTile');if(tc)drawDroneTile(tc);}
   const ob=$('#rcOpen');if(ob)ob.onclick=()=>openRoom(d.k);if(d.k==='cargo')cargoBind();
+  stationPane(d,L);
   const sl=$('#crewSl');if(sl){sl.oninput=()=>{const k=d.k,cur=stn.crew[k]||0,max=cur+crewIdle();let v=Math.min(+sl.value,max);sl.value=v;if(v!==cur){stn.crew[k]=v;if(v>cur)tone(600+v*25,.03,'triangle',.02);}paintCrew(d);};
     sl.onchange=()=>{persist();renderStation();};}
   const ca=$('#crewAuto');if(ca)ca.onclick=()=>{autoCrew();persist();sfx.buy();renderStation();};
@@ -6084,7 +6123,7 @@ function renderCore(){const stn=ensureStation(),cap=rl('tach');
   $('#coreBody').querySelectorAll('[data-core]').forEach(b=>b.onclick=()=>{const k=b.dataset.core,r=core(k),c=CORE_COST[r];if(!c||r>=rl('tach')||stn.alloy<c[0]||S.bucks<c[1])return;stn.alloy-=c[0];S.bucks-=c[1];stn.core=stn.core||{};stn.core[k]=r+1;persist();sfx.buy();renderHangar();H.flash=1;});}
 function renderCrew(){const stn=ensureStation();crewSync();const rooms=CREWED.filter(k=>rl(k));
   $('#crewBody').innerHTML=`<div class="crew-idle" style="margin-top:0">${ICO.person}<b id="cdIdle"></b> unassigned · <button class="linkbtn" id="cdAuto">auto-assign crew</button> · <button class="linkbtn" id="cdQ">captain's quarters ›</button></div>
-   <p class="hg-note">Every room needs people, and each constellation asks for more: right now ${crewPer()} per room level. Under half crew and it works one level lower. Full crew gives a bonus. Drag to move people between rooms. Upgrading a room (other than the Habitat) also costs crew.</p>`+
+   <p class="hg-note">${crewPer()} crew per room level. Under half: the room works a level lower. Full: bonus. Drag sliders to move people.</p>`+
    (rooms.length?rooms.map(k=>{const d=roomDef(k),cap=crewCap(k);return`<div class="crew" data-k="${k}" style="--rc:${d.col};margin-bottom:10px"><div class="crew-h">${ICO.person}<b>${d.name} L${rl(k)} · <span data-n></span> / ${cap}</b><em data-st></em></div>
     <input type="range" class="crew-sl" min="0" max="${cap}" step="1" value="${stn.crew[k]||0}" aria-label="Crew assigned to ${d.name}">
     <div class="crew-scale"><i style="left:50%"></i><i style="left:99%"></i><span style="left:25%">UNDERSTAFFED</span><span style="left:72%">STAFFED</span><span style="left:96%">FULL</span></div>
@@ -6096,7 +6135,7 @@ function renderCrew(){const stn=ensureStation();crewSync();const rooms=CREWED.fi
       el.querySelector('[data-note]').innerHTML=st==='low'?`Below half crew: works one level lower${L===1?' (offline)':''}.`:st==='peak'?`Full-crew bonus: <b>${PEAK[k]}</b>.`:`At full crew: <b>${PEAK[k]}</b>.`;});};
   $('#crewBody').querySelectorAll('.crew[data-k]').forEach(el=>{const k=el.dataset.k,sl=el.querySelector('input');
     sl.oninput=()=>{const cur=stn.crew[k]||0,max=cur+crewIdle();let v=Math.min(+sl.value,max);sl.value=v;if(v!==cur){stn.crew[k]=v;if(v>cur)tone(600+v*25,.03,'triangle',.02);}paint();};sl.onchange=()=>{persist();};});
-  $('#cdAuto').onclick=()=>{autoCrew();persist();sfx.buy();renderCrew();};$('#cdQ').onclick=()=>{H.tab='quarters';sfx.tick();renderHangar();};paint();}
+  $('#cdAuto').onclick=()=>{autoCrew();persist();sfx.buy();renderCrew();};$('#cdQ').onclick=()=>{openQuarters();};paint();}
 function renderSubs(){const own=S.relics||[],el=$('#shipSubs');if(!el)return;
   el.innerHTML=`<div class="hg-label">Installed subsystems · ${own.length} / ${RELIC_SLOTS}</div>`+
    (own.length?`<div class="rl-list">${own.map(id=>{const r=relicOf(id);return`<div class="rl-row" style="--rc:${r.c}"><i>${r.g}</i><div><b>${r.name}</b><span>${r.d}</span></div></div>`;}).join('')}</div>`:'<p class="hg-note">None yet. Terraform worlds well and the crew finds subsystems to install.</p>')+
@@ -6228,7 +6267,23 @@ function paintCrew(d){const k=d.k,stn=S.station,cap=crewCap(k),v=stn.crew[k]||0,
   $('#crewNote').innerHTML=st==='low'?`Below half crew this room works one level lower${L===1?' (offline)':''}.`:st==='peak'?`Full-crew bonus: <b>${PEAK[k]}</b>.`:`At full crew: <b>${PEAK[k]}</b>.`;}
 function autoCrew(){const stn=S.station;if(!stn.crew)stn.crew={};for(const k of CREWED)stn.crew[k]=0;let left=stn.pop;const built=CREWED.filter(k=>rl(k));
   while(left>0){const open=built.filter(k=>stn.crew[k]<crewCap(k));if(!open.length)break;open.sort((a,b)=>stn.crew[a]/crewCap(a)-stn.crew[b]/crewCap(b));stn.crew[open[0]]++;left--;}}
-function openRoom(k){if(k==='tach'&&!(S.gal&&S.gal.cons)){openTach();return;}const d=roomDef(k);if(!d||!d.panel)return;H.tab=d.panel;H.room=k;sfx.tick();goHangar();$('#hangar .hg-body').scrollTop=0;}
+/* v164: "the room is the menu". The selected room's own panel (Shipyard = ship systems, War room = combos...) is shown right on the ship screen,
+   so upgrading is Ship → room → buy. The hangar screen remains for the captain's quarters. */
+let RS_BUSY=false;
+function panesHome(){const home=$('#hangar .hg-body');if(!home)return;const rp=$('#roomPane');if(rp)[...rp.querySelectorAll(':scope>.hpane')].forEach(n=>home.append(n));}
+function stationPane(d,L){const rp=$('#roomPane');if(!rp)return;const panel=L&&d.panel&&!(d.k==='tach'&&!(S.gal&&S.gal.cons))?d.panel:null;
+  const cur=rp.querySelector(':scope>.hpane');if(cur&&(!panel||cur.dataset.p!==panel))panesHome();
+  if(!panel){rp.hidden=true;return;}
+  const pane=document.querySelector(`.hpane[data-p="${panel}"]`);if(!pane)return;
+  let hd=rp.querySelector(':scope>.rp-head');if(!hd){hd=document.createElement('div');hd.className='rp-head';rp.prepend(hd);}
+  hd.innerHTML=`<b>${d.name.toUpperCase()}</b><span class="rp-lv">ROOM L${L}/${d.max}</span><button type="button" class="linkbtn" id="rpRoom">Room level ↓</button>`;
+  hd.querySelector('#rpRoom').onclick=()=>{sfx.tick();$('#roomCard').scrollIntoView({block:'start',behavior:'smooth'});};
+  if(pane.parentNode!==rp)rp.append(pane);
+  rp.hidden=false;rp.style.setProperty('--rc',d.col);H.tab=panel;H.room=d.k;H.intro=false;RS_BUSY=true;try{_renderHangarRaw();}finally{RS_BUSY=false;}
+  const ob=$('#rcOpenBox');if(ob)ob.innerHTML='';}
+function openRoom(k){if(scene==='station'&&roomDef(k)&&roomDef(k).panel&&!(k==='tach'&&!(S.gal&&S.gal.cons))){RM.sel=k;sfx.tick();renderStation();const rp=$('#roomPane');if(rp&&!rp.hidden)rp.scrollIntoView({block:'start',behavior:'smooth'});return;}
+  if(k!=='tach'||(S.gal&&S.gal.cons)){const d=roomDef(k);if(d&&d.panel&&rl(k)){RM.sel=k;goStation();return;}}
+  if(k==='tach'&&!(S.gal&&S.gal.cons)){openTach();return;}const d=roomDef(k);if(!d||!d.panel)return;H.tab=d.panel;H.room=k;sfx.tick();goHangar();$('#hangar .hg-body').scrollTop=0;}
 function stationTap(e){
   const cv=$('#stCv'),r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,inR=q=>q&&x>=q.x-4&&x<=q.x+q.w+4&&y>=q.y-4&&y<=q.y+q.h+4;
   for(const k in RM.badges)if(inR(RM.badges[k])){RM.sel=k;if(!roomDef(k).panel){sfx.tick();renderStation();return;}openRoom(k);return;}
@@ -6411,7 +6466,9 @@ function drawStation(dt){
 {const _ds=drawStation;drawStation=function(dt){_ds(dt);const cv=$('#stCv');if(!cv||!cv.clientWidth||!RM.rects)return;const by=upgradeReady().by;if(!Object.keys(by).length)return;
   const c=cv.getContext('2d'),p=(Math.sin(RM.t*3.2)+1)/2;c.save();c.strokeStyle=`rgba(255,216,74,${.35+.55*p})`;c.lineWidth=2;c.shadowColor='rgba(255,216,74,.8)';c.shadowBlur=6+6*p;
   for(const q of RM.rects)if(by[q.k])c.strokeRect(q.x-1.5,q.y-1.5,q.w+3,q.h+3);c.restore();};}
-function renderHangar(){{const t=document.querySelector('.htab[data-t="ship"] span');if(t)t.textContent=shipTag(7);}
+const _renderHangarRaw=(...a)=>renderHangarBase(...a);
+function renderHangar(...a){renderHangarBase(...a);if(scene==='station'&&!RS_BUSY){RS_BUSY=true;try{renderStation();}finally{RS_BUSY=false;}}}
+function renderHangarBase(){{const t=document.querySelector('.htab[data-t="ship"] span');if(t)t.textContent=shipTag(7);}
   SHIP=makeShip(S.paint,S.up);
   ensureStation();$('#hgBucks').innerHTML=wallet();
   {const rd=ROOMS.find(r=>r.panel===H.tab);$('#hgTitle').textContent=H.intro?'Create your pilot':rd?rd.name:shipName();$('#record').style.display=$('#recLab').style.display=H.intro?'none':'';$('#pilotDone').style.display=H.intro?'':'none';$('#hangar .htabs').hidden=true;}
@@ -7123,7 +7180,7 @@ function drawDangerHUD(c,CW,CH,t){
 }
 
 /* ================= FLIGHT REPORT (dev) ================= */
-const BUILD='v164-starless';
+const BUILD='v165-starless';
 // brand: every visible name comes from GAME_NAME (title tags in the head are the only other copy)
 document.title=GAME_NAME;document.querySelectorAll('[data-gn]').forEach(e=>e.textContent=GAME_NAME);{const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=GAME_NAME;}
 function newReport(){return{spawn:{asteroid:0,enemy:0,planet:0,well:0,gunship:0,attack:0,pod:0},
@@ -7254,7 +7311,7 @@ function drawBoardClearFX(c){
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function goSplash(){scene='splash';SP.shipX=-innerWidth*.6;renderSplash();renderInstall();only('#splash');}
 function goMap(){if(document.body.classList.contains('terra')){G.terra=false;G.survey=false;skinTerra(false);}if($('#chartBox'))$('#chartBox').classList.remove('big'),$('#zBig').textContent='⤢',MAP.z=1,MAP.panX=MAP.panY=0;scene='map';renderMap();only('#map');setTimeout(storyTick,800);setTimeout(laneIntro,1400);}
-function goHangar(){scene='hangar';renderHangar();only('#hangar');}
+function goHangar(){panesHome();scene='hangar';renderHangar();only('#hangar');}
 function openQuarters(){ensureStation();H.tab='quarters';H.room='habitat';H.intro=false;sfx.tick();goHangar();const b=$('#hangar .hg-body');if(b)b.scrollTop=0;}
 function openPilotIntro(){H.tab='quarters';H.room='habitat';H.intro=true;goHangar();}
 function pilotDone(){H.intro=false;sfx.tick();goMap();}
@@ -7809,9 +7866,9 @@ TRAIN_CH.push(
   {say:'Each tab is a room: Sensors, Yard, War room, Refinery, Hab, Drone bay and Tach drive. Tap a couple of tabs to read what they do. The Core room powers Overdrive and has to be built before you can use it. The Cargo hold stores trade goods from Trade runs and sells them at the star you are parked at. Tap your portrait, top left, to name yourself and your ship.',next:'cond',cond:()=>RM.sel!==TR.sel0,ring:'#rtabs',delay:900,enter(){TR.sel0=RM.sel;}},
   {say:'Build the Refinery. It costs Alloy and credits (shown top right), hosts the Alloy exchange and the Alloy forge.',next:'cond',cond:()=>S.station.rooms.refinery>=1,ring:['#rcBuild'],delay:1200,enter(){RM.sel='refinery';renderStation();}},
   {say:'Built. Rooms have levels, and they need crew to run at full strength. The card tells you when one is short. The Habitat holds your people.',next:'tap',ring:'#roomCard'},
-  {say:'Now the Shipyard. Press Open to go to the ship bay.',next:'cond',cond:()=>scene==='hangar',ring:'#rcOpen',delay:700,enter(){RM.sel='shipyard';renderStation();}},
+  {say:'Now the Shipyard. Tap Yard: its upgrades open right below.',next:'cond',cond:()=>RM.sel==='shipyard',ring:'#rtabs',delay:700,enter(){RM.sel='refinery';renderStation();}},
   {say:'Here you upgrade ship systems: weapons, shields, sensors, engines and fuel. Upgrades cost credits. Upgrade any one of them.',next:'cond',cond:()=>JSON.stringify(S.up)!==TR.up0,ring:'#upgrades',delay:1000,enter(){TR.up0=JSON.stringify(S.up);}},
-  {say:'Upgraded. The Shipyard’s level caps how far each system can go, so building rooms keeps you growing. Tap the back arrow to return to the ship.',next:'cond',cond:()=>scene==='station',ring:'#hangarBack',delay:500},
+  {say:'Upgraded. The Shipyard’s level caps how far each system can go, so building rooms keeps you growing.',next:'tap',ring:'#roomCard',delay:500},
   {say:'Sensors spends Data on planet upgrades and subsystems for Survey and Terraform Runs. The War room sets your chain combos. Three kinds of upgrade: Ship systems (weapons to fuel, in the Shipyard), SubSystems (picked up during a run, last the campaign) and Tile systems (what rides on your board). That is the whole loop: earn, build, upgrade, launch.',next:'end',enter(){RM.sel='war';renderStation();}}]});
 let TRSOON=[];
 
