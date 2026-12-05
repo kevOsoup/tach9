@@ -180,3 +180,10 @@ Terraform is greyed out until the system has at least one cleared run and enough
 - Tapping a module (or a room chip) slides up a panel: header with ‹ module › and ✕, the room's old bay art on top (ship bay, combo slot art, forge, scopes, crew deck), then the room's controls and its level card. Swipe the panel sideways or use the arrows to step through modules; the ship turns to each.
 - Debug → Tools → SHIP VIEW switches between the 3D ship and the old cutaway (`AUD.shipView='classic'`). Training lessons always use the cutaway.
 - Known rough edges: labels can still crowd at some angles; voxel shading is simple; the module art is first-pass.
+
+## v167 — 3D ship: smoother, shaded, still the same ship
+- The voxel model is now built from the sprite **upscaled 2x with EPX corner smoothing** (stair-steps become diagonals; every 2D pixel still maps to a 2x2 patch of the same colour).
+- **Rounded hull:** thickness follows a chamfer distance to the sprite's edge (`h = min(cap(|y|), 1.25·√d)`), so the spine swells, wings thin out and the nose tapers. Only visible surface voxels are kept.
+- **Lighting:** per-voxel normals from the surrounding empty space, smoothed over neighbours of the same part; Lambert light from the upper left plus a small specular highlight; emissive parts (exhaust, dish focus, windows, beacons) ignore lighting. Palettes are precomputed per colour so per-frame cost stays low.
+- Modules rebuilt from smooth primitives at the finer grid (tubes for nacelles and pods, a parabolic reflector dish, a windowed habitat deck); the mast and tower now sit on the hull.
+- Rendered at half resolution (was third) for finer pixels; the ship shrinks a little while the panel is open so it stays fully in view.
