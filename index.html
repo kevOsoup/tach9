@@ -202,6 +202,19 @@ button:disabled{cursor:default}
 .ibtn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px 10px;border-radius:12px;border:1px solid var(--bezel);background:var(--glass);color:var(--ink);font-family:var(--f-display);font-size:10px;letter-spacing:.08em}
 .ibtn .ib-i svg{width:28px;height:28px;display:block}
 .ibtn.hot{background:var(--amber);color:#1b1206;border-color:var(--amber);box-shadow:0 4px 0 var(--amber-deep)}
+/* v164: upgrade-ready badges */
+.ibtn,#hangarBtn,.rtab,.rc-open{position:relative}
+.rdy-n{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#ffd84a;color:#1b1206;font:700 12px/20px var(--f-display,sans-serif);text-align:center;box-shadow:0 0 0 2px #05080f,0 0 12px rgba(255,216,74,.7);animation:rdyP 1.6s ease-in-out infinite}
+@keyframes rdyP{50%{transform:scale(1.15);box-shadow:0 0 0 2px #05080f,0 0 20px rgba(255,216,74,.95)}}
+.rtab.ready{border-color:#ffd84a;box-shadow:0 0 14px rgba(255,216,74,.35)}
+.rc-open.ready{border-color:#ffd84a!important;box-shadow:0 0 18px rgba(255,216,74,.35);animation:rdyG 1.8s ease-in-out infinite}
+@keyframes rdyG{50%{box-shadow:0 0 26px rgba(255,216,74,.6)}}
+.rdy-pill{font-style:normal;font:700 11px var(--f-display,sans-serif);background:#ffd84a;color:#1b1206;border-radius:10px;padding:3px 8px;margin-left:auto;margin-right:6px}
+.up-buy.hot{animation:rdyB 1.4s ease-in-out infinite}
+@keyframes rdyB{50%{box-shadow:0 0 0 3px rgba(255,216,74,.35),0 0 16px rgba(255,216,74,.6)}}
+.br-warn{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;width:100%;margin-top:8px;padding:9px 12px;border-radius:12px;border:1px solid #ff8a4c;background:rgba(255,106,58,.12);color:#ffd2bd;font:600 12px Oxanium,sans-serif;text-align:left;animation:rdyW 1.6s ease-in-out infinite}
+.br-warn b{color:#ffb08a;letter-spacing:.06em}.br-warn em{font-style:normal;margin-left:auto;color:#ffd84a;font-weight:700}
+@keyframes rdyW{50%{border-color:#ffd84a;box-shadow:0 0 14px rgba(255,138,76,.35)}}
 .db-small{display:flex;justify-content:center;gap:18px;margin-top:4px}
 .linkbtn{background:none;border:0;color:var(--dim);font-family:var(--f-display);font-size:9px;letter-spacing:.12em;text-decoration:underline;padding:6px}
 .linkbtn.danger{color:#ff8a95}
@@ -784,6 +797,7 @@ i.od-g{font-style:normal;width:30px;text-align:center;flex:none;font-size:20px;l
 .co-t b{display:block;font-family:var(--f-display);font-weight:400;font-size:9px;letter-spacing:.1em;color:#7ff3ff}.co-t p{margin:4px 0 0;font-size:14px;line-height:1.4;color:#e1e9f7}
 .co-ok{grid-column:1/-1;padding:9px}
 .coach.in .co-card{animation:readIn .35s steps(6,end) backwards}
+.co-demo{grid-column:1/-1;width:100%;height:84px;border-radius:10px;background:rgba(127,243,255,.05);border:1px solid rgba(127,243,255,.15);display:block}.co-demo[hidden]{display:none}
 .nudge{position:fixed;z-index:28;left:50%;transform:translateX(-50%);pointer-events:none;display:flex;align-items:center;gap:9px;max-width:min(380px,92vw);padding:8px 12px 8px 8px;border-radius:12px;background:rgba(8,14,28,.96);border:1px solid #7ff3ff;box-shadow:0 0 18px rgba(127,243,255,.3);font-size:13px;line-height:1.3;color:var(--ink);animation:nuIn .3s ease-out both}
 .nudge canvas{width:30px;height:30px;flex:none;border-radius:6px;background:#0d1528}
 @keyframes nuIn{from{opacity:0;transform:translate(-50%,8px)}}
@@ -1756,7 +1770,7 @@ function audio(){
     MUS_BUS=AC.createGain();MUS_BUS.gain.value=0;MUS_BUS.connect(MASTER);
     ALERT_BUS=AC.createGain();ALERT_BUS.connect(MASTER);
     applyAudio();}catch(e){AC=null;}}
-  if(AC&&AC.state==='suspended')AC.resume();
+  if(AC&&AC.state!=='running'&&AC.state!=='closed')AC.resume().catch(()=>{});   /* v164: iOS can report 'interrupted', and refuses resume outside a tap; retry quietly on the next tap */
 }
 
 /* ---- generative ambient score: Dm9 · B♭maj7 · Fmaj7 · C6/9, pads + bass + echoing arpeggio ---- */
@@ -3967,7 +3981,7 @@ function updateMapActions(){
   const ch=S.choices&&S.choices[carIdx],mb=$('#moveBtn');if(!ch)return;
   const busy=!!(MAP.anim||WARP||TC),jb=$('#jumpBtn'),out=MAP.selOut;
   const ib=(b,ico,lab)=>{b.classList.add('mib');b.innerHTML=`<span class="ib-i">${ICO[ico]}</span><span class="ib-t">${lab}</span>`;};
-  ib($('#hangarBtn'),'station',escH(shipTag(9)));ib($('#commsBtn'),'signal','Sensors');
+  ib($('#hangarBtn'),'station',escH(shipTag(9)));$('#hangarBtn').insertAdjacentHTML('beforeend',readyTag());ib($('#commsBtn'),'signal','Sensors');
   {const rb=$('#resBtn'),here=S.gal.stars[S.gal.at];if(S.gal.cons){rb.hidden=out||!ch.here||here.id===S.gal.gate;rb.disabled=busy||!!here.terra||!!here.terraLost;ib(rb,'flask',here.terra?'Terraformed':here.terraLost?'Destroyed':'Terraform');rb.classList.toggle('tfready',!rb.hidden&&canTerra(here));rb.classList.toggle('dim',!rb.hidden&&!canTerra(here));}else{rb.classList.remove('tfready');rb.hidden=out||!ch.here||!canResearch(here);rb.disabled=busy;ib(rb,'flask','Research');}}
   jb.hidden=out||!ch.here;jb.disabled=busy||!!(S.gal.cons&&S.gal.stars[ch.starId]&&S.gal.stars[ch.starId].terraLost);if(ch.gate)ib(jb,'tach',S.gal.cons?(S.gal.gateWon?'Jump on':terraDone(S.gal)<terraNeed(S.gal)?'Sealed':'Exodus Gate'):`Tach ${S.gal.num}`);else ib(jb,'rocket','Launch');jb.classList.toggle('tachb',!!ch.gate);
   mb.hidden=out||ch.here;
@@ -4669,6 +4683,9 @@ function scanApply(ch){
   wrap.innerHTML=`<canvas id="brScan" style="width:100%;height:${d.gate?318:270}px;display:block"></canvas>`+
     (d.bonus||d.twist?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${d.bonus?`<button type="button" class="chip-x" data-full="${encodeURIComponent(d.bonus)}" style="border:1px solid #38e09b66;color:#bdf7dc;background:rgba(56,224,155,.08);border-radius:14px;padding:5px 10px;font:600 12px Oxanium,sans-serif;text-align:left"><b style="color:#38e09b">＋</b> ${chipShort(d.bonus)}</button>`:''}${d.twist?`<button type="button" class="chip-x" data-full="${encodeURIComponent(d.twist)}" style="border:1px solid #ffb54766;color:#ffd9a0;background:rgba(255,181,71,.08);border-radius:14px;padding:5px 10px;font:600 12px Oxanium,sans-serif;text-align:left"><b style="color:#ffb547">！</b> ${chipShort(d.twist)}</button>`:''}</div>`:'');
   body.prepend(wrap);
+  {const w=!d.terra&&shipWarn(ch);if(w){const el=document.createElement('button');el.type='button';el.className='br-warn';
+    el.innerHTML=`<b>⚠ SHIP UNDER-BUILT</b><span>Systems L${w.have} · ${w.gate?'this gate':'this threat'} wants L${w.need}+</span><em>Shipyard ›</em>`;
+    el.onclick=e=>{e.stopPropagation();sfx.tick();$('#brBack').click();RM.sel='shipyard';setTimeout(goStation,60);};wrap.after(el);}}
   wrap.querySelectorAll('.chip-x').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();const full=decodeURIComponent(b.dataset.full),open=b.dataset.open==='1';b.dataset.open=open?'0':'1';
     b.lastChild.textContent=' '+(open?chipShort(full):full.replace(/<[^>]+>/g,''));sfx.tick();}));}
 function drawBriefScan(dt){
@@ -4755,7 +4772,7 @@ const depthMax=()=>prog()>=DEPTH_UNL[2]?2:prog()>=DEPTH_UNL[1]?1:0;
 const stageNow=()=>9;
 /* ================= v71: SURVEY DEPTH, TILE LOADOUT, RELICS ================= */
 const DEPTH_NAME=['Trade Run','Attack Run','Survey Run'],DEPTH_PAY=[.6,1,1.3],DEPTH_SUB=['goods, light pay','pursuer, legend','scan a world · Data'];
-const DEPTH_NOTE=['A quiet haul. Credits and crates are always in the mix. No pursuer, no attacks, and the contacts are gentle. Pays 40% less and finds no subsystems, but salvage crates hold trade goods.','A pursuer is on our tail, and from the third run it brings every trick it has. Standard pay, plus Legend for a win. SubSystem offer: choose 1 of 2.','Survey Run: scan the world on the planet board. The five systems fight comets, eruptions and storms while Data tiles pile up. Data buys Sensor upgrades. If it fails you keep what you gathered and nothing is lost, but each repeat survey here pays less.'];
+const DEPTH_NOTE=['No pursuer and gentle contacts. Pays 40% less, but crates hold trade goods.','A pursuer gives chase. Full pay, plus Legend and a choice of subsystem.','Scan a world for Data. You keep the Data even if the run fails; repeat surveys pay less.'];
 const DEPTH_FEAT={pursuer:[1],gap:[1,2],strike:[1],own:[1],intercept:[1],mods:[2],survey:[2]},DEPTH_LATE=['strike','own','intercept'],SPECIALS=['line','nova','loot','flare','burner'];
 const SPECIAL_NAME={line:'Line tiles',nova:'Nova core',loot:'Credits & crates',flare:'Solar flare',burner:'Afterburner tile'};
 let RUNX=null;
@@ -5345,7 +5362,7 @@ function sysView(key){const b=SYSTEMS[key];const o=Object.assign({},b);
   if(!feat('mods')){for(const k of ['bounty','bucksW','drainAdd','gapRate','gateMul','richPlanets','sensorAdd','slingBonus','twist','bonus','twistT','bonusT'])delete o[k];}
   return o;}
 const STAGES=[null,
- {short:'The basics',obj:'Fly this system and reach the gate. Swap two neighbouring tiles to line up three or more of a colour. Each colour charges one ship system, and that system deals with one kind of contact on the scope. Work your way along the constellation, star by star, to the Exodus Gate at the far end. Clear that last system and the ship jumps on to the next Tach.',
+ {short:'The basics',obj:'Reach the gate. Match three to charge a system; each system handles one kind of contact.',
   news:['Match 3+: Weapons beat ships, Shields deflect rocks, Sensors scan planets, Engines slingshot wells','Fuel cells top up the tank. Keep an eye on fuel and hull','Nothing is chasing us yet. Take your time and learn the board']},
  {short:'Line tiles',obj:'Same job, one new trick for the board.',
   news:['Match 4 in a row to forge a LINE tile','Match a line tile later and it sweeps its whole row or column']},
@@ -5636,34 +5653,74 @@ function closeResearch(){const id=RES&&RES.id;RES=null;show('#resv',false);if(sc
 /* ================= CAPTAIN'S TIPS: your captain briefs the crew the first time each thing happens ================= */
 // el: what to ring on screen; run tips only fire on the guided first run
 const COACH_TIPS={
-  starline:{el:'#board',run:true,t:()=>'A ×7 chain! That is a Starline. Drag one unbroken line through the stars to destroy every tile it touches. No doubling back over a tile, no crossing your own line. Close it back on the first star and everything inside the loop goes too.'},
-  codex:{el:'#codexBox',t:()=>'Every constellation we finish goes in the Codex, with the lines you traced at its gate. Each one we relearn lets your Starline run two stars longer.'},
-  map:{el:'#jumpBtn',t:h=>`Bridge, listen up. That ring on the chart is us, parked at ${h}. Every star our scanners can reach is out there. We start small: launch on this system.`},
-  brief:{el:'#brGo',t:()=>'Briefing first, always. Threat, distance to the jump gate, the payout, and the contacts we should expect. Give the order when you are ready.'},
-  run_start:{el:'#board',run:true,t:()=>'Engineering, this board is our power. Swap two tiles to line up three or more. Each colour charges one system: Weapons, Shields, Sensors and Engines.'},
-  run_contact:{el:'#vp',run:true,t:()=>'Contact on scope! The bars beside it show which systems it needs. Charge those before it reaches us and we clear it cleanly.'},
-  run_clear:{el:'#vp',run:true,t:()=>feat('gap')?'Clean clear. Perfect clears push the '+(feat('pursuer')?'pursuer':'storm')+' back. Keep that gap open and keep flying for the jump gate.':'Clean clear. Keep handling contacts and keep flying for the jump gate.'},
-  run_chain:{el:'#board',run:true,t:()=>feat('perks')?'A chain! Big chains fire a combo perk from the War room loadout. The bigger the chain, the bigger the perk.':'A chain! Cascades clear extra tiles and charge more systems for free.'},
-  debrief:{el:'#dbResBtn',t:()=>'Credits banked. Every system we clear pays out, and Legend grows with how well we fly. Trade, Attack and Survey each count: win all three once and Terraform unlocks. After that, any cleared system can be terraformed.'},
-  research:{el:'.rv-opts',t:()=>'Science team, pick one project. Each one strengthens a reel of the Tach drive for every jump attempt in this galaxy. One project per planet.'},
-  move:{el:'#chartCv',t:()=>'Helm, tap a star one jump away and Move. Jumps cost credits. New stars bring migrants, Alloy markets and sometimes something strange.'},
-  part:{el:'#chartCv',t:()=>'See the teal crystal? A gate part. Win the system that holds it and the part calibrates our Luxometer. Four makes for a clean Tach jump.'},
-  station:{el:'#stCv',t:()=>feat('rooms')?'Our ship. Rooms run on Alloy, credits and crew. The Shipyard rebuilds our systems, and the Tach drive will push us past light.':'Our ship. Rooms open once we have cleared two systems. For now the Shipyard can still rebuild our ship systems.'},
-  anomaly:{el:'#anBody',t:()=>'An anomaly. Every choice out here is a trade or a gamble. Read the odds and make the call.'},
-  gate:{el:'#chartCv',t:()=>'The Exodus Gate is in reach. It is the last system in this constellation. Clear it and we jump on to the next. Tap it to see what is waiting.'},
-  tach:{el:'.tc-tot',t:()=>'Five reels, one per system, and all five must hold. The chances multiply, so one weak reel drags the whole jump down. Shore up the weakest first.'},
-  tach_fail:{el:'.tc-res',t:()=>'We lost a level on every system that failed. Hard lesson. Rebuild at the planets, research what broke, and we go again.'},
-  depth:{el:'#brDepth',t:()=>'Your call on the kind of run. Trade Run: crates full of goods to sell. Attack Run: a pursuer, and Legend. Survey Run: scan a world on the planet board and bring home Data. A new game goes in order: Trade, then Attack, then Survey (it opens after two cleared runs), then Terraform, the goal of the constellation. Once you have won one of each, fly whichever you like, and one cleared run at a system opens its Terraform. Choose before you give the order.'},
-  terra_start:{el:'#board',t:()=>'Terraform board. The five colours are planet readings now: Radiation, Pressure, Water, Temperature, Oxygen. Match them to fill the progress bar and bring the world to life. Hazards hit the planet from the right. If Gravity or Oxygen runs out, the world is lost for good.'},
-  survey_start:{el:'#board',t:()=>'Survey Run. The same planet board, but we are scanning, not changing the world. Data tiles (the green cylinder) bank Data even if we fail, and nothing here is lost. Spend Data in the Sensors room on planet upgrades.'},
-  load:{el:'#brLoad',t:()=>'We only have room for so many Tile systems. Each run type brings its own.'},
-  burst:{el:'#board',t:()=>'Overdrive is charged. Tap the glowing bolt tile on the board. Clear it in a match and you lose charge. Counterfire pushes the pursuer back, the Fuel snake tops up the tank, Repair is a plate-welding game that mends the hull, and Power slots spends fuel to spin your systems for charge: pick how many lines to play. Most Overdrives burn about a tenth of your tank.'},
-  relic:{el:'#relicCards',t:()=>'A subsystem. It stays installed for the whole campaign, so choose what we will lean on. We only have three slots.'},
-  trade:{el:'#commsBody',t:()=>'The sensor array reaches further now. We can buy Alloy from systems in range, straight from their cards.'},
+  starline:{el:'#board',run:true,demo:'loop',t:()=>'Starline! Drag one line through the stars. Close the loop and everything inside clears too.'},
+  codex:{el:'#codexBox',t:()=>'Finished constellations go in the Codex. Each one makes your Starline two stars longer.'},
+  map:{el:'#jumpBtn',t:h=>`That ring is us, parked at ${h}. Start here: launch on this system.`},
+  brief:{el:'#brGo',t:()=>'Threat, payout and contacts at a glance. Pick a run type, then Engage.'},
+  run_start:{el:'#board',run:true,demo:'swap',t:()=>'Swap two tiles to line up three. Each colour charges one ship system.'},
+  run_contact:{el:'#vp',run:true,demo:'contact',t:()=>'Contact! Charge the systems on its bars before it reaches us.'},
+  run_clear:{el:'#vp',run:true,t:()=>feat('gap')?'Clean clear! Perfect clears push the '+(feat('pursuer')?'pursuer':'storm')+' back.':'Clean clear! Keep flying for the jump gate.'},
+  run_chain:{el:'#board',run:true,t:()=>feat('perks')?'Chain! Big chains fire your combo perks. Bigger chain, bigger perk.':'Chain! Cascades charge systems for free.'},
+  debrief:{el:'#dbResBtn',t:()=>'Credits banked. Spend them in the Shipyard. Win a Trade, Attack and Survey run to unlock Terraform.'},
+  research:{el:'.rv-opts',t:()=>'Pick one project. It strengthens one Tach reel for this galaxy.'},
+  move:{el:'#chartCv',t:()=>'Tap a star one jump away, then Move. Jumps cost credits.'},
+  part:{el:'#chartCv',t:()=>'Teal crystal: a gate part. Win its system to claim it. Four parts make a clean Tach jump.'},
+  station:{el:'#stCv',demo:'upgrade',t:()=>feat('rooms')?'Our ship. Tap a room to use it. Gold means an upgrade is ready.':'Our ship. The Shipyard upgrades our systems. More rooms open after two wins.'},
+  anomaly:{el:'#anBody',t:()=>'An anomaly. Every choice is a trade or a gamble.'},
+  gate:{el:'#chartCv',t:()=>'The Exodus Gate. Clear it to reach the next constellation, and upgrade before you try.'},
+  tach:{el:'.tc-tot',t:()=>'All five reels must hold. One weak reel drags the jump down, so fix the weakest first.'},
+  tach_fail:{el:'.tc-res',t:()=>'Every failed system lost a level. Rebuild, research what broke, and try again.'},
+  depth:{el:'#brDepth',t:()=>'Trade: goods to sell. Attack: a pursuer and Legend. Survey: scan a world for Data. Win one of each to unlock Terraform.'},
+  terra_start:{el:'#board',t:()=>'Match planet readings to fill the bar and bring this world to life. If Gravity or Oxygen hits zero, it is lost.'},
+  survey_start:{el:'#board',t:()=>'Survey: match the green Data tiles. Data is kept even if the run fails. Spend it in Sensors.'},
+  load:{el:'#brLoad',t:()=>'Each run type brings its own special tiles.'},
+  burst:{el:'#board',t:()=>'Overdrive charged! Tap the glowing bolt tile to fire it. Do not match it away.'},
+  relic:{el:'#relicCards',t:()=>'A subsystem stays installed all campaign. Three slots, so choose well.'},
+  upgrade:{el:'#hangarBtn',demo:'upgrade',t:()=>'We can afford an upgrade. Ship, then Shipyard. Stronger systems before the threat climbs.'},
+  trade:{el:'#commsBody',t:()=>'Sensors reach further now. Buy Alloy from systems in range.'},
 };
 const CO={q:[],open:null};
+/* v164: tiny looping demos so a tip shows the move instead of describing it */
+function coDemo(kind){const cv=$('#coDemo');if(!cv)return;cv.hidden=!kind;if(!kind)return;const t0=performance.now();
+  const loop=now=>{if(cv.hidden||$('#coach').hidden||!CO.open)return;const W=cv.clientWidth,H=cv.clientHeight;if(W){if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
+      const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);c.imageSmoothingEnabled=false;coDemoDraw(c,kind,((now-t0)/1000)%3.2,W,H);}
+    requestAnimationFrame(loop);};requestAnimationFrame(loop);}
+function coDemoDraw(c,kind,t,W,H){
+  const T=Math.min(26,H/2-4),tile=(i,x,y,a=1,sc=1)=>{const ty=TYPES[i];c.globalAlpha=a;c.fillStyle='rgba(5,8,16,.9)';c.strokeStyle=ty.color;c.lineWidth=1.2;const s=T*sc;
+      c.beginPath();c.roundRect(x-s/2,y-s/2,s,s,5);c.fill();c.stroke();if(ICONS[i])c.drawImage(ICONS[i],x-s*.32,y-s*.32,s*.64,s*.64);c.globalAlpha=1;},
+    ease=u=>u<0?0:u>1?1:u*u*(3-2*u);
+  if(kind==='swap'){ // three in a row: swap the odd one in, flash, charge the gauge
+    const row=[0,0,2,0,1],x0=W/2-2*(T+6),y=H/2;const sw=ease((t-.5)/.45),gone=t>1.2&&t<2.6;
+    row.forEach((k,i)=>{let x=x0+i*(T+6),kk=k;if(i===2)x+= (T+6)*sw;if(i===3){x-=(T+6)*sw;}
+      const inMatch=(i<=1||i===3);if(gone&&inMatch){const f=1-ease((t-1.2)/.4);tile(kk,x,y,f,1+.3*(1-f));}else tile(kk,x,y);});
+    // finger
+    if(t<1.1){const fx=x0+2*(T+6)+(T+6)*sw,fy=y+T*.6;c.fillStyle='rgba(255,255,255,.85)';c.beginPath();c.arc(fx,fy,5,0,6.283);c.fill();}
+    const g=ease((t-1.3)/.8);c.fillStyle='rgba(255,255,255,.08)';c.fillRect(W-38,8,10,H-16);c.fillStyle=TYPES[0].color;c.fillRect(W-38,H-8-(H-16)*g,10,(H-16)*g);
+    return;}
+  if(kind==='loop'){ // a Starline loop: trace the ring, then everything inside clears
+    const cols=5,rows=3,tz=Math.min(22,(H-8)/rows-3),gx=W/2-(cols-1)*(tz+4)/2,gy=H/2-(rows-1)*(tz+4)/2,P=(i,j)=>[gx+i*(tz+4),gy+j*(tz+4)];
+    const ring=[[0,0],[1,0],[2,0],[3,0],[4,0],[4,1],[4,2],[3,2],[2,2],[1,2],[0,2],[0,1],[0,0]],n=Math.min(ring.length,Math.floor(ease(t/1.8)*ring.length)+1),boom=t>2.0;
+    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const inner=j===1&&i>0&&i<4,on=ring.slice(0,n).some(q=>q[0]===i&&q[1]===j),[x,y]=P(i,j),k=(i+j*2)%4;
+      const a=boom?Math.max(0,1-(t-2)/.45):on?1:inner&&n>=ring.length?.95:.45;const ty=TYPES[k];c.globalAlpha=a;c.fillStyle=inner&&n>=ring.length&&!boom?'rgba(255,216,74,.25)':'rgba(5,8,16,.9)';c.strokeStyle=ty.color;c.lineWidth=1.2;
+      c.beginPath();c.roundRect(x-tz/2,y-tz/2,tz,tz,4);c.fill();c.stroke();if(ICONS[k])c.drawImage(ICONS[k],x-tz*.32,y-tz*.32,tz*.64,tz*.64);c.globalAlpha=1;}
+    c.strokeStyle='#bff7ff';c.lineWidth=3;c.shadowColor='#7ff3ff';c.shadowBlur=10;c.beginPath();ring.slice(0,n).forEach((q,k)=>{const[x,y]=P(...q);k?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();c.shadowBlur=0;
+    if(boom){const f=(t-2)/1.2;c.fillStyle=`rgba(255,216,74,${Math.max(0,.9-f)})`;for(let k=0;k<16;k++){const a=k*.4,r=f*W*.4;c.fillRect(W/2+Math.cos(a)*r,H/2+Math.sin(a)*r*.45,3,3);}}
+    return;}
+  if(kind==='contact'){ // contact drifts in; its bars fill as you charge, then it pops
+    const x=W-40-ease(t/2.2)*(W*.42),y=H/2-8,fill=ease((t-.4)/1.6),pop=t>2.2;
+    if(SHIP)c.drawImage(SHIP,14,H/2-16,54,32);
+    if(!pop){c.fillStyle='#ff6a7a';c.beginPath();c.moveTo(x-15,y);c.lineTo(x+12,y-12);c.lineTo(x+12,y+12);c.closePath();c.fill();
+      [0,1].forEach(k=>{const by=y+18+k*9;if(ICONS[k])c.drawImage(ICONS[k],x-34,by-3,9,9);c.fillStyle='rgba(255,255,255,.12)';c.fillRect(x-22,by,44,6);c.fillStyle=TYPES[k].color;c.fillRect(x-22,by,44*fill,6);});}
+    else{const f=(t-2.2)/.6;c.fillStyle=`rgba(255,216,74,${Math.max(0,1-f)})`;for(let k=0;k<10;k++){const a=k*.63;c.fillRect(x+Math.cos(a)*f*30,y+Math.sin(a)*f*30,3,3);}}
+    return;}
+  if(kind==='upgrade'){ // four system rows; pips fill gold one by one
+    for(let i=0;i<4;i++){const y=8+i*((H-16)/4)+((H-16)/8),x=W/2-70;if(ICONS[i])c.drawImage(ICONS[i],x,y-7,14,14);
+      for(let j=0;j<4;j++){const on=j<1+(i<Math.floor(t/0.7)?1:0);c.fillStyle=on?(j===1?'#ffd84a':TYPES[i].color):'rgba(255,255,255,.12)';c.fillRect(x+24+j*14,y-3,10,6);}
+      if(Math.floor(t/0.7)===i){c.fillStyle='#ffd84a';c.font='9px Silkscreen, monospace';c.textAlign='left';c.fillText('UPGRADE',x+86,y+3);}}
+    return;}
+}
 (()=>{const d=document.createElement('div');d.id='coach';d.className='coach';d.hidden=true;
-  d.innerHTML=`<div class="co-card"><canvas id="coPc" class="pix"></canvas><div class="co-t"><b id="coName"></b><p id="coText"></p></div><button class="btn co-ok" id="coOk">Understood</button></div>`;
+  d.innerHTML=`<div class="co-card"><canvas id="coPc" class="pix"></canvas><div class="co-t"><b id="coName"></b><p id="coText"></p></div><canvas id="coDemo" class="co-demo" hidden></canvas><button class="btn co-ok" id="coOk">Understood</button></div>`;
   const r=document.createElement('div');r.id='coRing';r.className='co-ring';r.hidden=true;document.body.append(r,d);
   $('#coOk').onclick=()=>{sfx.tick();closeCoach();};})();
 const tipsOn=()=>AUD.tips!==false;
@@ -5682,7 +5739,7 @@ function coach(id,...args){
 function nextCoach(){
   const it=CO.q.shift();if(!it){CO.open=null;return;}CO.open=it;
   const pc=$('#coPc');pc.width=pc.height=10;drawPortrait(pc,S.pilot);
-  $('#coName').textContent=`${captainName().toUpperCase()} · CAPTAIN`;$('#coText').textContent=it.text;
+  $('#coName').textContent=`${captainName().toUpperCase()} · CAPTAIN`;$('#coText').textContent=it.text;coDemo((COACH_TIPS[it.id]||{}).demo);
   const box=$('#coach'),ring=$('#coRing'),tg=it.el&&document.querySelector(it.el),r=tg&&coachShown(tg)?tg.getBoundingClientRect():null;it.sc=scene;
   box.classList.toggle('low',!!(r&&r.top+r.height/2<innerHeight*.45));
   if(r&&r.width){ring.style.cssText=`left:${r.left-5}px;top:${r.top-5}px;width:${r.width+10}px;height:${r.height+10}px`;ring.hidden=false;}else ring.hidden=true;
@@ -5719,9 +5776,18 @@ function resetTips(){S.tips={};S.tutRunDone=false;persist();toast('<b>Captain’
 // which map tip fits the moment; one at a time
 function coachMap(){if(scene!=='map'||READOUT||!S.gal||!S.choices||!tipsOn())return;const g=S.gal,runs=career().runs;
   if(!runs){coach('map',g.stars[g.at].name);return;}
+  if(career().cleared>=1&&upgradeReady().ship&&!shipPower()&&coach('upgrade'))return;   /* v164: testers banked hundreds of credits and never upgraded */
   if(S.choices.some(c=>c.gate&&!c.here)&&coach('gate'))return;
   if(S.choices.some(c=>c.shard&&!c.shardClaimed)&&coach('part'))return;
   coach('move');}
+/* v164: one shared answer to "what can this player afford right now?" — badges, glows, nudges and any future upgrade menu read from here */
+function upgradeReady(){const out={n:0,ship:0,by:{}};if(!S||!S.up)return out;const add=k=>{out.n++;out.by[k]=(out.by[k]||0)+1;};
+  UP_KEYS.forEach(k=>{const lvl=S.up[k];if(lvl>=4)return;if(lvl<rle('shipyard')&&S.bucks>=upCost(lvl)){add('shipyard');out.ship++;}});
+  const stn=S.station;if(stn&&feat('rooms'))for(const d of ROOMS){const L=rl(d.k);if(L>=d.max||!d.cost[L])continue;const[a,cr]=d.cost[L];if(stn.alloy>=a&&S.bucks>=cr&&stn.pop-crewCost(d,L)>=1)add(d.k);}
+  return out;}
+const shipPower=()=>['wpn','shd','sns','eng'].reduce((a,k)=>a+Math.min(4,S.up[k]||0),0);
+function shipWarn(ch){if(!ch||!S.up)return null;const gate=!!(ch.gate&&S.gal&&S.gal.cons),need=ch.threat-(gate?2:3),have=shipPower();return have<need?{have,need,gate}:null;}
+const readyTag=()=>{const n=upgradeReady().n;return n?`<b class="rdy-n" aria-label="${n} upgrade${n>1?'s':''} ready">${n}</b>`:'';};
 // hook the moments without touching each screen
 const _renderMap=renderMap;renderMap=function(...a){const r=_renderMap.apply(this,a);setTimeout(coachMap,450);return r;};
 const _showBrief=showBrief;showBrief=function(...a){const p=_showBrief.apply(this,a);setTimeout(()=>{if(!$('#brief').classList.contains('off'))coach('brief');},700);return p;};
@@ -5806,29 +5872,29 @@ function renderInstall(){
 }
 /* ================= STATION (phase 2): rooms, Alloy, cutaway ================= */
 const ROOMS=[
-  {k:'comms',name:'Sensors',col:'#4da6ff',max:3,cost:[null,[3,60],[6,130]],panel:'comms',open:'Planet upgrades',
-   desc:'The ship\'s sensor array. Spend Data on planet upgrades and subsystems that power your Survey and Terraform Runs. It also trades Alloy at the star you are parked at.',
-   eff:L=>`Planet upgrades up to rank ${L}${L>1?` · trade Alloy ${L-1} jump${L>2?'s':''} away`:''}`},
   {k:'shipyard',name:'Shipyard',col:'#7ff3ff',max:4,cost:[null,[2,40],[4,90],[7,160]],panel:'ship',open:'Systems, subsystems & paint',
-   desc:'The mechanics bay. Your crew rebuilds the ship’s weapons, shields, sensors and engines here, repaints the hull and keeps the ledger of your installed subsystems. Its level caps how far each system can be upgraded.',
+   desc:'Upgrade weapons, shields, sensors and engines. Its level caps how high each one goes.',
    eff:L=>`Ship systems up to level ${L}`},
+  {k:'comms',name:'Sensors',col:'#4da6ff',max:3,cost:[null,[3,60],[6,130]],panel:'comms',open:'Planet upgrades',
+   desc:'Spend Data on planet upgrades for Survey and Terraform runs. Higher levels trade Alloy at nearby stars.',
+   eff:L=>`Planet upgrades up to rank ${L}${L>1?` · trade Alloy ${L-1} jump${L>2?'s':''} away`:''}`},
   {k:'war',name:'War room',col:'#ff6a7a',max:3,cost:[null,[3,60],[6,130]],panel:'combos',open:'Combo loadout',
-   desc:'Tactical command. Plan the combo perks your crew fires on big chains. From level 2, the tacticians read the opening board and pre-charge whichever system has the most tiles on it.',
+   desc:'Choose the combo perks your big chains fire. From level 2 it pre-charges your strongest colour.',
    eff:L=>L>1?`Combo loadout · top system on the board +${(L-1)*2} charge`:'Combo loadout'},
   {k:'refinery',name:'Refinery',col:'#ff9640',max:3,cost:[[2,40],[4,90],[7,160]],panel:'refinery',open:'Tach & alloy',
-   desc:'Smelts the salvage from every system you clear into Alloy for building and upgrading rooms. The foundry also has a forge that turns credits into Alloy.',
+   desc:'Turns every cleared system into Alloy. Its forge also buys Alloy with credits.',
    eff:L=>L?`+${L/2} Alloy per clear · holds ${L} Tach`:'Offline'},
   {k:'habitat',name:'Habitat',col:'#ffb547',max:4,cost:[null,[3,50],[6,110],[9,180]],panel:'crew',open:'Crew deck',
-   desc:'Living decks and the captain’s quarters. Pick your pilot and call sign and review your service record. Survivors and migrants will need the room as the ship grows.',
+   desc:'Your pilot, call sign and crew. Each level houses more survivors.',
    eff:L=>`Room for ${HAB_CAP[L]} people`},
   {k:'drone',name:'Drone bay',col:'#c792ff',max:3,cost:[[3,60],[5,120],[8,200]],panel:'drones',open:'Drone payloads',
-   desc:'Drones ride along on every expedition. Every so often one drops onto the board carrying the payload you picked: a line clearer, a bomb or a hazard seeker. Higher levels mean more frequent drops and bigger payloads, and from level 2 drones also seal one hull breach when the hull runs low.',
+   desc:'Drops a helper tile onto the board during runs. From level 2 it also patches the hull once.',
    eff:L=>L?`A drone every ${DRONE_T[L]}s · ${PAYLOADS[payload()].name.toLowerCase()} ${PAYLOADS[payload()].eff(L)}${PATCH[L]?` · seals ${PATCH[L]} hull once`:''}`:'Offline'},
   {k:'tach',name:'Overdrive core',col:'#5ef0d0',max:3,cost:[[4,90],[6,150],[10,300]],panel:'core',open:'Core tuning',
-   desc:'The reactor behind Overdrive. Build it and Overdrive comes online. Perfect clears charge it, and a bigger core needs fewer of them. Engage it from under the systems for Counterfire, Fuel snake, Repair, Power slots, Afterburn or the Rail loader. The same drive carries the ship through the Exodus Gate.',
+   desc:'Powers Overdrive. Perfect clears charge it, and a bigger core charges faster.',
    eff:L=>`Overdrive charges in ${[0,5,4,3][L]} perfect clears · tuning up to rank ${L}`},
   {k:'cargo',name:'Cargo hold',col:'#e6b86a',max:3,cost:[[2,40],[4,90],[7,170]],panel:null,open:'',
-   desc:'Holds the trade goods you win from salvage crates on Trade Runs. Every star pays different prices, so carry goods to a system that wants them and sell here. Without a hold you only have a small ship’s locker.',
+   desc:'Carries trade goods from crates. Sell them where prices are high.',
    eff:L=>`Hold capacity ${CARGO_CAP[L]}`},
 ];
 {const ord=['comms','shipyard','war','habitat','refinery','drone','tach','cargo'];ROOMS.sort((a,b)=>ord.indexOf(a.k)-ord.indexOf(b.k));}
@@ -5943,7 +6009,7 @@ function updateStationFX(dt){
 }
 
 /* ---- station screen ---- */
-const RM={sel:'comms',badges:{},pc:null,t:0,flash:{},rects:[],people:Array.from({length:40},(_,i)=>({d:i%4,x:Math.random(),v:(.03+Math.random()*.05)*(Math.random()<.5?-1:1)})),
+const RM={sel:'shipyard',badges:{},pc:null,t:0,flash:{},rects:[],people:Array.from({length:40},(_,i)=>({d:i%4,x:Math.random(),v:(.03+Math.random()*.05)*(Math.random()<.5?-1:1)})),
   stars:Array.from({length:60},()=>({x:Math.random(),y:Math.random(),z:Math.random()})),ore:Array.from({length:5},(_,i)=>i/5)};
 function goStation(){if(document.body.classList.contains('terra')){G.terra=false;G.survey=false;skinTerra(false);}ensureStation();ensureGalaxy();scene='station';renderStation();only('#station');}
 const ROOM_ICO={cargo:'station',comms:'signal',shipyard:'wrench',war:'cross',habitat:'person',refinery:'hexa',drone:'drone',tach:'tach'};
@@ -5960,10 +6026,11 @@ function renderStation(){{const t=$('#stTitle');if(t)t.textContent=shipName();}
   $('#stLabel').textContent=`PARKED AT ${here.name.toUpperCase()}`;
   if(!RM.pc)RM.pc=blankCanvas(10,10);drawPortrait(RM.pc,S.pilot);drawPortrait($('#stPilot'),S.pilot);
   // room chips
-  const tabs=$('#rtabs');tabs.innerHTML='';
+  const tabs=$('#rtabs');tabs.innerHTML='';const RDY=upgradeReady();
   for(const d of ROOMS){const L=rl(d.k),b=document.createElement('button');b.className='rtab';b.setAttribute('role','tab');
     b.setAttribute('aria-selected',RM.sel===d.k?'true':'false');b.style.setProperty('--rc',d.col);
     b.innerHTML=`<i></i><span>${d.name.replace(' bay','').replace(' room','').replace(' deck','').replace('Refinery','Refine').replace('Shipyard','Yard').replace('Habitat','Hab').replace(' drive','').replace('Overdrive core','Core').replace('Cargo hold','Cargo')}</span><em>${L?'L'+L:'—'}${CREWED.includes(d.k)&&L?`<u style="background:${CREW_COL[crewState(d.k)]}"></u>`:''}</em>`;
+    {const rn=RDY.by[d.k];if(rn){b.classList.add('ready');b.insertAdjacentHTML('beforeend',`<b class="rdy-n">${rn}</b>`);}}
     b.onclick=()=>{RM.sel=d.k;sfx.tick();renderStation();};tabs.append(b);}
   // room card
   const d=roomDef(RM.sel),L=rl(d.k),max=L>=d.max,cost=max?null:d.cost[L];
@@ -5987,7 +6054,7 @@ function renderStation(){{const t=$('#stTitle');if(t)t.textContent=shipName();}
         ${max?'':`<span class="up-arr">${ICO.up}</span><div class="up-lv nx"><span>NEXT · L${L+1}</span><b>${d.eff(L+1)}</b></div>`}</div>
       <div class="rc-act">${act}</div>
     </div>`;
-  {const ob0=$('#rcOpenBox');ob0.style.setProperty('--rc',d.col);ob0.innerHTML=nav?`<button class="btn rc-open" id="rcOpen"><i class="nav-i">${ICO[nav[0]]}</i><b>${nav[1]}</b><span>›</span></button>`:'';}
+  {const ob0=$('#rcOpenBox');ob0.style.setProperty('--rc',d.col);ob0.innerHTML=nav?`<button class="btn rc-open${d.k==='shipyard'&&RDY.ship?' ready':''}" id="rcOpen"><i class="nav-i">${ICO[nav[0]]}</i><b>${nav[1]}</b>${d.k==='shipyard'&&RDY.ship?`<em class="rdy-pill">${RDY.ship} ready</em>`:''}<span>›</span></button>`:'';}
   const bb=$('#rcBuild');if(bb)bb.onclick=()=>{const[a,cr]=d.cost[rl(d.k)],cw=crewCost(d,rl(d.k));if(stn.alloy<a||S.bucks<cr||stn.pop-cw<1)return;
     stn.alloy-=a;S.bucks-=cr;stn.pop-=cw;crewSync();stn.rooms[d.k]++;crewSync();if(CREWED.includes(d.k)){stn.crew[d.k]=Math.min(crewCap(d.k),(stn.crew[d.k]||0)+crewIdle());crewSync();}RM.flash[d.k]=1;if(d.k==='comms')revealAround(S.gal);persist();sfx.buy();renderStation();};
   {const tc=$('#rcTile');if(tc)drawDroneTile(tc);}
@@ -6179,24 +6246,24 @@ function drawStation(dt){
   const cx=R(W/2);
   const box=(k,x0,y0,x1,y1)=>({k,x:R(x0),y:R(y0),w:R(x1-x0),h:R(y1-y0)});
   const rooms={
-    comms:box('comms',cx-W*.3,H*.075,cx+W*.3,H*.228),
-    shipyard:box('shipyard',W*.03,H*.258,cx-12,H*.411),
+    shipyard:box('shipyard',cx-W*.3,H*.075,cx+W*.3,H*.228),   /* v164: Shipyard takes the top-middle bay, where players look for upgrades */
+    comms:box('comms',W*.03,H*.258,cx-12,H*.411),
     war:box('war',cx+12,H*.258,W*.97,H*.411),
     habitat:box('habitat',W*.03,H*.441,cx-12,H*.594),
     refinery:box('refinery',cx+12,H*.441,W*.97,H*.594),
     drone:box('drone',W*.07,H*.624,cx-12,H*.777),
     tach:box('tach',cx+12,H*.624,W*.93,H*.777),
     cargo:box('cargo',cx-W*.3,H*.807,cx+W*.3,H*.96)};
-  RM.rects=Object.values(rooms);RM.badges={};
+  RM.rects=Object.values(rooms);RM.badges={};RM.rdy=null;
   // spine, antenna, corridors, solar wings
   c.fillStyle='#1b2846';c.fillRect(cx-6,R(H*.02),12,R(H*.96));
   c.fillStyle='#2d3f66';c.fillRect(cx-6,R(H*.02),2,R(H*.96));
   for(let y=H*.05;y<H*.97;y+=9){c.fillStyle=Math.sin(t*3+y)>.6?'#7ff3ff':'#24365c';c.fillRect(cx-1,R(y),2,2);}
   c.fillStyle='#3d5080';c.fillRect(cx-1,0,2,R(H*.03));c.fillStyle=Math.sin(t*4)>0?'#ff4d5e':'#5a1a24';c.fillRect(cx-2,0,4,3);
-  for(const q of [rooms.shipyard,rooms.war,rooms.refinery,rooms.habitat,rooms.drone,rooms.tach]){const left=q.x<cx,yy=R(q.y+q.h/2-3);c.fillStyle='#22325a';
+  for(const q of [rooms.comms,rooms.war,rooms.refinery,rooms.habitat,rooms.drone,rooms.tach]){const left=q.x<cx,yy=R(q.y+q.h/2-3);c.fillStyle='#22325a';
     if(left)c.fillRect(q.x+q.w,yy,cx-6-(q.x+q.w),6);else c.fillRect(cx+6,yy,q.x-(cx+6),6);}
   const wing=(x,dir)=>{for(let i=0;i<3;i++){const px=x+dir*(i*9),py=R(H*.15);c.fillStyle='#1a3a7a';c.fillRect(Math.min(px,px+dir*7),py,7,R(H*.08));c.fillStyle='rgba(127,180,255,.25)';c.fillRect(Math.min(px,px+dir*7),py,7,1);}};
-  if(rooms.comms.x>40){wing(rooms.comms.x-10,-1);wing(rooms.comms.x+rooms.comms.w+3,1);}
+  if(rooms.shipyard.x>40){wing(rooms.shipyard.x-10,-1);wing(rooms.shipyard.x+rooms.shipyard.w+3,1);}
   const frame=(q,col,L)=>{
     const sel=RM.sel===q.k;c.fillStyle=L?'#0c1530':'#070b18';c.fillRect(q.x,q.y,q.w,q.h);
     if(L){c.strokeStyle=sel?'#ffb547':col+'99';c.lineWidth=sel?2:1;c.strokeRect(q.x+.5,q.y+.5,q.w-1,q.h-1);}
@@ -6210,12 +6277,13 @@ function drawStation(dt){
     if(L&&CREWED.includes(q.k)&&S.station.crew){const cap=crewCap(q.k),v=S.station.crew[q.k]||0,st=crewState(q.k);c.fillStyle='rgba(4,6,13,.75)';c.fillRect(q.x+2,q.y+12,tw+6,5);c.fillStyle='rgba(255,255,255,.12)';c.fillRect(q.x+4,q.y+13,tw+2,3);c.fillStyle=CREW_COL[st];c.fillRect(q.x+4,q.y+13,Math.round((tw+2)*v/cap),3);}};
   const flash=q=>{const f=RM.flash[q.k]||0;if(f>0){c.fillStyle=`rgba(255,255,255,${f*.7})`;c.fillRect(q.x,q.y,q.w,q.h);}};
   // tappable "OPEN" tab for rooms that hold upgrades
-  const badge=(q,d)=>{c.font='7px Silkscreen, monospace';const txt='OPEN ›',w=R(c.measureText(txt).width+10),h=12,x=q.x+q.w-w-3,y=q.y+3,p=(Math.sin(t*3+q.x)+1)/2;
+  const RDYD=upgradeReady();
+  const badge=(q,d)=>{const rdy=RDYD.by[q.k]&&(q.k!=='shipyard'||RDYD.ship);if(rdy)d={col:'#ffd84a'};c.font='7px Silkscreen, monospace';const txt=rdy?'UPGRADE ›':'OPEN ›',w=R(c.measureText(txt).width+10),h=12,x=q.x+q.w-w-3,y=q.y+3,p=(Math.sin(t*3+q.x)+1)/2;
     c.fillStyle='rgba(4,6,13,.85)';c.fillRect(x,y,w,h);c.strokeStyle=d.col;c.globalAlpha=.55+.45*p;c.lineWidth=1;c.strokeRect(x+.5,y+.5,w-1,h-1);
     c.fillStyle=d.col;c.textAlign='left';c.textBaseline='middle';c.fillText(txt,x+5,y+h/2+.5);c.globalAlpha=1;RM.badges[q.k]={x,y,w,h};};
   // COMMS: wall of screens, holo table showing your galaxy, crew at consoles, comm dish on the roof
-  {const q=rooms.comms,L=rl('comms'),d=roomDef('comms');
-    const dx=R(q.x+q.w*.2),dy=q.y;c.fillStyle='#3d5080';c.fillRect(dx,dy-6,2,6);
+  {const q=rooms.comms,L=rl('comms'),d=roomDef('comms'),top=rooms.shipyard;
+    const dx=R(top.x+top.w*.2),dy=top.y;   /* the antenna sits on the top bay; its pulses still show the Sensors level */c.fillStyle='#3d5080';c.fillRect(dx,dy-6,2,6);
     c.strokeStyle='#a6b6d0';c.lineWidth=2;c.beginPath();c.arc(dx+1,dy-9,6,Math.PI*.15,Math.PI*.85,true);c.stroke();
     for(let i=0;i<L;i++){const ph=(t*.8+i/L)%1;c.strokeStyle=`rgba(77,166,255,${.7*(1-ph)})`;c.lineWidth=1;c.beginPath();c.arc(dx+1,dy-12,4+ph*14,Math.PI*1.15,Math.PI*1.85);c.stroke();}
     frame(q,d.col,L);
@@ -6340,6 +6408,9 @@ function drawStation(dt){
   c.fillText(`ABOARD ${S.station.pop}/${HAB_CAP[rl('habitat')]}`,10,8);c.fillStyle='rgba(255,216,74,.85)';c.fillText(`LEGEND ${legendOf()}`,10,20);
 }
 
+{const _ds=drawStation;drawStation=function(dt){_ds(dt);const cv=$('#stCv');if(!cv||!cv.clientWidth||!RM.rects)return;const by=upgradeReady().by;if(!Object.keys(by).length)return;
+  const c=cv.getContext('2d'),p=(Math.sin(RM.t*3.2)+1)/2;c.save();c.strokeStyle=`rgba(255,216,74,${.35+.55*p})`;c.lineWidth=2;c.shadowColor='rgba(255,216,74,.8)';c.shadowBlur=6+6*p;
+  for(const q of RM.rects)if(by[q.k])c.strokeRect(q.x-1.5,q.y-1.5,q.w+3,q.h+3);c.restore();};}
 function renderHangar(){{const t=document.querySelector('.htab[data-t="ship"] span');if(t)t.textContent=shipTag(7);}
   SHIP=makeShip(S.paint,S.up);
   ensureStation();$('#hgBucks').innerHTML=wallet();
@@ -6377,7 +6448,7 @@ function renderHangar(){{const t=document.querySelector('.htab[data-t="ship"] sp
     row.insertAdjacentHTML('beforeend',`<div class="up-name" style="color:${ty.color}">${ty.name.toUpperCase()}<span class="pips">${[0,1,2,3].map(j=>`<i class="${j<lvl?'on':''}"></i>`).join('')}${lvl>4?`<b class="ovc">+${lvl-4}</b>`:''}</span></div>
       <div class="up-next">${yard?`Needs Shipyard level ${lvl+1}. Next: ${UP_TEXT[k][lvl]}`:'Next: '+(lvl<4?UP_TEXT[k][lvl]:ocTxt)}</div>`);
     const btn=document.createElement('button');btn.className='up-buy';btn.innerHTML=max?'MAX':yard?`YARD L${lvl+1}`:`${coin(cost)}`;
-    btn.disabled=max||yard||S.bucks<cost;
+    btn.disabled=max||yard||S.bucks<cost;if(!btn.disabled&&lvl<4)btn.classList.add('hot');
     btn.onclick=()=>{if(S.bucks<cost||max||yard)return;S.bucks-=cost;S.up[k]++;SHIP=makeShip(S.paint,S.up);H.flash=1;persist();sfx.buy();renderHangar();};
     row.append(btn);up.append(row);
   });
@@ -6488,23 +6559,23 @@ const CONTACT_INFO={
 function tipFor(key,ch){
   const sys=sysView(ch.key);
   if(key==='threat')return{title:'Threat level',col:'#ff4d5e',art:c=>{const n=Math.min(ch.threat+1,8);for(let i=0;i<8;i++){c.fillStyle=i<n?'#ff4d5e':'rgba(255,77,94,.16)';c.fillRect(c.canvas.clientWidth/2-40+i*10,c.canvas.clientHeight/2-4,7,7);}},
-    text:`Threat ${ch.threat}. It climbs region by region as you travel east. Contacts need more charge and hazards hit harder.`};
+    text:`Threat ${ch.threat}. Higher threat means tougher contacts and harder hazards. Upgrade in the Shipyard to keep up.`};
   if(key==='lm'&&ch.lm){const L=LANDMARKS[ch.lm];return{title:L.name,col:L.col,toks:[['gate']],text:L.desc};}
   if(key==='shard')return{title:'Gate part',col:SHARD_COL,toks:[['gate']],text:(ch.shardClaimed?'You recovered this part. ':'This system guards a gate part: threat is 1 higher. Win an expedition here to recover it. ')+`Each part you hold (up to ${SHARD_NEED}) calibrates the Luxometer for the Tach jump. You hold ${shardsMine(S.gal)}.`};
   if(key==='gatepill')return{title:'Exodus Gate',col:'#ffd84a',toks:[['gate']],text:S.gal.cons?`The end of the constellation. Terraform ${terraNeed(S.gal)} worlds along the way to unseal it, then clear it to jump on to the next constellation.`:`Where the ship attempts Tach ${S.gal.num}. You can try whenever you are parked here: five reels spin, one per system, and every one must hold. Your chance right now is ${pctTxt(tachPlan().total)}. Gate parts calibrate the Luxometer: you hold ${Math.min(shardsMine(S.gal),SHARD_NEED)} of ${SHARD_NEED}.`};
   if(key==='alloy'){const st=S.gal.stars[ch.starId];return{title:'Alloy market',col:'#9fb8d8',toks:[['icon',BUCKS],['arrow'],['gate']],art:(c,W,H)=>{hexPath(c,W/2,H/2,18);c.fillStyle='#9fb8d8';c.fill();c.fillStyle='#e6f0ff';hexPath(c,W/2-4,H/2-5,6);c.fill();},
-    text:`${st.alloy>0?`${st.alloy} Alloy for sale here at ${alloyPrice(st)} Credits each.`:'Sold out.'} You can only buy where your ship is parked, so move the ship here first. The price climbs with each one you buy.`};}
+    text:`${st.alloy>0?`${st.alloy} Alloy for sale here at ${alloyPrice(st)} Credits each.`:'Sold out.'} Buy only where your ship is parked. Each one costs a little more.`};}
   if(key==='sig'&&ch.sig){const sg=SIGS[ch.sig];return{title:sg.name,col:sg.col,toks:ch.sig==='sos'?[['mini','pod'],['arrow'],['icon',2]]:ch.sig==='cache'?[['icon',BUCKS],['plus'],['icon',4]]:[['gate']],text:sg.desc};}
   if(key==='system')return{title:sys.type,col:sys.star,art:(c,W,H)=>{drawPortraitSys(ch.key,SP.t);c.imageSmoothingEnabled=false;const s=Math.min(W,H)*1.1;c.drawImage(PB,W/2-s/2,H/2-s/2,s,s);},text:SYS_DESC[ch.key]};
   if(key==='pursuer')return{title:'Pursuer · '+sys.pName,col:'#ff4d5e',toks:[['pursuer']].concat(Array(sys.gapRate>1?2:1).fill(['fast'])),
-    text:`It chases you the whole run. The red gap bar top-left of the viewport shrinks when you miss a contact and grows on perfect clears. At zero you're caught.${sys.gapRate>1?' This one closes twice as fast.':''}`};
+    text:`Chases you all run. Missed contacts shrink the red gap bar, perfect clears grow it. At zero you're caught.${sys.gapRate>1?' This one closes twice as fast.':''}`};
   if(key==='twist')return{title:'Twist',col:'#ffb547',toks:sys.twistT,text:sys.twist};
   if(key==='bonus')return{title:'Bonus',col:'#38e09b',toks:sys.bonusT,text:sys.bonus};
   if(key.startsWith('contact:')){const k=key.slice(8),ci=CONTACT_INFO[k];
     return{title:ci.t,col:TYPES[ci.m[0]].color,toks:[['mini',k],['arrow']].concat(ci.m.map(m=>['icon',m])),text:ci.x+' The bar shows how often they appear in this system.'};}
   if(key==='gate')return{title:'Jump gate',col:'#7ff3ff',toks:[['gate']],text:`${gateLen(ch.threat).toFixed(0)} AU to the gate. Reach it to clear the system and earn the gate bonus.`};
   if(key==='payout')return{title:'Gate bonus',col:'#ff7ad9',toks:[['coin',gateBonusBase(ch.threat,sys)]],
-    text:'Paid for reaching the gate, scaled by hull left. A good rank adds up to 25% more. Credits you collect on the way are kept even if you fail.'};
+    text:'Paid at the gate, scaled by hull left. Good ranks add up to 25%. Credits picked up on the way are always kept.'};
   return null;
 }
 function openTip(key,ch){
@@ -7052,7 +7123,7 @@ function drawDangerHUD(c,CW,CH,t){
 }
 
 /* ================= FLIGHT REPORT (dev) ================= */
-const BUILD='v163-starless';
+const BUILD='v164-starless';
 // brand: every visible name comes from GAME_NAME (title tags in the head are the only other copy)
 document.title=GAME_NAME;document.querySelectorAll('[data-gn]').forEach(e=>e.textContent=GAME_NAME);{const m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content=GAME_NAME;}
 function newReport(){return{spawn:{asteroid:0,enemy:0,planet:0,well:0,gunship:0,attack:0,pod:0},
@@ -7435,10 +7506,10 @@ async function runDebrief(d,ctrEls,rows){
   const bx=$('#dbBtns');bx.innerHTML='';
   const row=document.createElement('div');row.className='ib-row';bx.append(row);
   if(d.terra){const pr=(S.pendPRel||[]).length;if(d.win&&pr){const b=iconBtn(row,'hexa','SubSystem','hot',()=>openRelicOffer('p'));b.id='dbRelicBtn';setTimeout(()=>{if(scene==='debrief'&&(S.pendPRel||[]).length)openRelicOffer('p');},800);}
-    iconBtn(row,'map','Galaxy map',(d.win&&pr)?'':'hot',goMap);iconBtn(row,'station',escH(shipTag(8)),'',goStation);}
+    iconBtn(row,'map','Galaxy map',(d.win&&pr)?'':'hot',goMap);iconBtn(row,'station',escH(shipTag(8)),'',goStation).insertAdjacentHTML('beforeend',readyTag());}
   else if(d.win){const rs=S.gal&&S.gal.stars[CHOICE.starId];if(canResearch(rs)){const b=iconBtn(row,'flask','Research','hot',()=>openResearch(rs.id));b.id='dbResBtn';}
-    iconBtn(row,'map','Galaxy map',canResearch(rs)?'':'hot',goMap);iconBtn(row,'station',escH(shipTag(8)),'',goStation);}
-  else{iconBtn(row,'map','Galaxy map','hot',goMap);iconBtn(row,'station',escH(shipTag(8)),'',goStation);}
+    iconBtn(row,'map','Galaxy map',canResearch(rs)?'':'hot',goMap);iconBtn(row,'station',escH(shipTag(8)),'',goStation).insertAdjacentHTML('beforeend',readyTag());}
+  else{iconBtn(row,'map','Galaxy map','hot',goMap);iconBtn(row,'station',escH(shipTag(8)),'',goStation).insertAdjacentHTML('beforeend',readyTag());}
   if(!d.terra&&d.win&&(S.pendRelics||[]).length){const b=iconBtn(row,'hexa','SubSystem','hot',openRelicOffer);b.id='dbRelicBtn';setTimeout(()=>{if(scene==='debrief'&&(S.pendRelics||[]).length)openRelicOffer();},800);}
   if(!d.terra&&d.win&&CHOICE.gate&&S.gal&&S.gal.cons){iconBtn(row,'tach','Jump on','hot',gateJump);const mp=row.querySelector('.ibtn.hot');}
   const small=document.createElement('div');small.className='db-small';bx.append(small);
@@ -7632,7 +7703,8 @@ $('#togSfx').onclick=()=>{AUD.sfx=!AUD.sfx;saveAudio();applyAudio();renderSound(
 [['#volMaster','master'],['#volMusic','mv'],['#volSfx','sv']].forEach(([id,k])=>{$(id).addEventListener('input',e=>{AUD[k]=+e.target.value;saveAudio();applyAudio();renderSound();});
   $(id).addEventListener('change',()=>{if(k!=='mv')sfx.tick();});});
 document.addEventListener('pointerdown',()=>audio(),{once:true});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){setPaused(true);if(AC)AC.suspend();}else if(AC)AC.resume();});
+['pointerdown','touchend','keydown'].forEach(ev=>addEventListener(ev,()=>{if(AC&&AC.state!=='running'&&AC.state!=='closed'&&!document.hidden)AC.resume().catch(()=>{});},{capture:true,passive:true}));
+document.addEventListener('visibilitychange',()=>{if(document.hidden){setPaused(true);if(AC)AC.suspend().catch(()=>{});}else if(AC)AC.resume().catch(()=>{});});
 renderSplash();qaBadge();renderInstall();
 
 function resizeAll(){sizeSpace();sizeFx();sizeViewport();sizeBoard();}
