@@ -2,6 +2,13 @@
 
 A spacefaring match-three game, formerly Tach 9.
 
+## TODO
+
+- [ ] Review and integrate the native iOS/TestFlight work from the `ios` branch.
+  Its generated build output and local Xcode settings can remain on disk when
+  switching to `main`; shared `.gitignore` rules keep those files out of Changes
+  and out of commits.
+
 ## Cloudflare hosting
 
 Starless uses Cloudflare Workers Static Assets with no server-side Worker,

@@ -1,6 +1,14 @@
 .local-server.pid
 .local-server.log
 
+# Xcode output and per-developer settings
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+ios/Signing.xcconfig
+.DS_Store
+
 # Web build, dependencies, and local Cloudflare credentials
 dist/
 node_modules/
