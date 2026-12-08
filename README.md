@@ -90,6 +90,37 @@ when the script is called from another directory and only listens on your comput
 Logs are written to `.local-server.log`; the log and PID file are ignored by Git.
 Starting or stopping it again is safe. `status` exits with code 1 when it is stopped.
 
+## Player-facing version
+
+`BUILD` in `index.html` is the source of the version shown in Pause, Credits,
+the tester badge, and reports. Use `vMAJOR.MINOR.PATCH`; the `v` is a display
+prefix, not part of the SemVer value. The migration from `v167.1-starless` to
+`v167.1.0` preserves the old release number as a baseline. Earlier release
+numbers did not follow these rules.
+
+Name release branches after the displayed version, for example `v167.1.0`.
+Create each new release branch from freshly fetched `origin/main`.
+
+For future releases, compatibility means existing saves still load and the
+supported game interfaces remain compatible:
+
+- **Patch** (`167.1.1`): compatible bug fixes and corrections.
+- **Minor** (`167.2.0`): compatible new gameplay, content, or features; reset patch.
+- **Major** (`168.0.0`): incompatible changes, such as dropping support for an
+  existing save format; reset minor and patch.
+
+Use a suffix such as `-alpha.1` only for a prerelease. Starless branding belongs
+in `GAME_NAME`, so the version no longer uses `-starless` as a suffix.
+`package.json`'s `1.0.0` is separate tooling metadata and does not set the version
+players see. `SAVE_VER` separately controls save migrations.
+
+When releasing, update `BUILD` and the source `CACHE` identifier in `sw.js`
+(for example, `starless-v167-1-1` for `v167.1.1`). The source cache is used by
+`./server.sh start`; packaged builds generate their cache identifier from asset
+contents. Run `npm run build`, then verify the version in Pause and Credits at
+[localhost:8000](http://localhost:8000). If an existing tab still shows the old
+version, reload after the service worker update completes.
+
 ## Renaming the game
 
 The current title is "Starless". To rename it again:
